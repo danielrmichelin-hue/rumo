@@ -1812,7 +1812,7 @@ export async function apagarAula(id: string): Promise<{ ok: boolean; erro?: stri
   const { data: a } = await supabase.from("study_lessons").select("discipline_id, number").eq("id", id).maybeSingle();
   if (!a) return { ok: false, erro: "Aula não encontrada." };
   const { count } = await supabase.from("study_lessons").select("id", { count: "exact", head: true }).eq("discipline_id", a.discipline_id);
-  if ((count ?? 0) <= 1) return { ok: false, erro: "A disciplina precisa de pelo menos uma aula. Para tirar tudo, apague a disciplina." };
+  if ((count ?? 0) <= 1) return { ok: false, erro: "O módulo precisa de pelo menos uma aula. Para tirar tudo, apague o módulo." };
   const { error } = await supabase.from("study_lessons").delete().eq("id", id);
   if (error) return { ok: false, erro: "Não foi possível apagar." };
   const { data: depois } = await supabase.from("study_lessons").select("id, number").eq("discipline_id", a.discipline_id).gt("number", a.number).order("number");
@@ -1836,7 +1836,7 @@ export async function salvarAreaEstudo(id: string, d: { name: string; daily_less
 
 export async function criarProjetoEstudo(areaId: string, nome: string): Promise<{ ok: boolean; erro?: string }> {
   const name = nomeOk(nome);
-  if (!ehId(areaId) || !name) return { ok: false, erro: "Dê um nome ao projeto." };
+  if (!ehId(areaId) || !name) return { ok: false, erro: "Dê um nome ao curso." };
   const supabase = await createClient();
   const { data: irmaos } = await supabase.from("study_projects").select("position").eq("area_id", areaId);
   const position = Math.max(-1, ...(irmaos ?? []).map((x) => x.position)) + 1;
@@ -1848,7 +1848,7 @@ export async function criarProjetoEstudo(areaId: string, nome: string): Promise<
 
 export async function salvarProjetoEstudo(id: string, d: { name: string; area_id: string; archived: boolean; target_on?: string | null }): Promise<{ ok: boolean; erro?: string }> {
   const name = nomeOk(d.name);
-  if (!ehId(id) || !ehId(d.area_id) || !name) return { ok: false, erro: "Dê um nome ao projeto." };
+  if (!ehId(id) || !ehId(d.area_id) || !name) return { ok: false, erro: "Dê um nome ao curso." };
   if (d.target_on && !DATA.test(d.target_on)) return { ok: false, erro: "Data da meta inválida." };
   const supabase = await createClient();
   const { error } = await supabase.from("study_projects").update({ name, area_id: d.area_id, archived: d.archived, target_on: d.target_on || null }).eq("id", id);
@@ -1878,7 +1878,7 @@ export async function moverNaFila(tabela: "study_projects" | "study_disciplines"
 
 export async function criarDisciplina(projetoId: string, nome: string, aulas: number): Promise<{ ok: boolean; erro?: string }> {
   const name = nomeOk(nome);
-  if (!ehId(projetoId) || !name) return { ok: false, erro: "Dê um nome à disciplina." };
+  if (!ehId(projetoId) || !name) return { ok: false, erro: "Dê um nome ao módulo." };
   if (!Number.isInteger(aulas) || aulas < 1 || aulas > 1000) return { ok: false, erro: "Quantas aulas? De 1 a 1000." };
   const supabase = await createClient();
   const { data: irmaos } = await supabase.from("study_disciplines").select("position").eq("project_id", projetoId);
@@ -1893,7 +1893,7 @@ export async function criarDisciplina(projetoId: string, nome: string, aulas: nu
 /** Renomear e mudar quantas aulas tem (só tira aulas do fim que ainda não foram feitas) */
 export async function salvarDisciplina(id: string, d: { name: string; aulas: number; project_id: string }): Promise<{ ok: boolean; erro?: string }> {
   const name = nomeOk(d.name);
-  if (!ehId(id) || !ehId(d.project_id) || !name) return { ok: false, erro: "Dê um nome à disciplina." };
+  if (!ehId(id) || !ehId(d.project_id) || !name) return { ok: false, erro: "Dê um nome ao módulo." };
   if (!Number.isInteger(d.aulas) || d.aulas < 1 || d.aulas > 1000) return { ok: false, erro: "Quantas aulas? De 1 a 1000." };
   const supabase = await createClient();
   const { data: aulas } = await supabase.from("study_lessons").select("id, number, done_on").eq("discipline_id", id).order("number");

@@ -1,4 +1,4 @@
-// Estudos: o painel geral, as aulas de hoje e, por área, o roadmap e os projetos com as disciplinas
+// Estudos: o painel geral, as aulas de hoje e, por área, o roadmap e os cursos com os módulos (no banco: projetos e disciplinas)
 import Link from "next/link";
 import { hojeISO, SEMANA_CURTA } from "@/lib/datas";
 import { constancia, metaDoProjeto, nomeDaAula } from "@/lib/trilhas";
@@ -20,7 +20,7 @@ const dias = (w: number[]) => {
 export default async function Page() {
   const hoje = hojeISO();
   const supabase = await createClient();
-  const [{ areas, projetos, aulas, aulasDe, porArea }, { data: perfil }] = await Promise.all([carregarEstudos(hoje), supabase.from("profiles").select("study_reminder").maybeSingle()]);
+  const [{ areas, projetos, disciplinas, aulas, aulasDe, porArea }, { data: perfil }] = await Promise.all([carregarEstudos(hoje), supabase.from("profiles").select("study_reminder").maybeSingle()]);
   const c = constancia(aulas, hoje, 22);
   const metaSemana = porArea.reduce((t, x) => t + x.area.daily_lessons * x.area.weekdays.length, 0); // aulas (= horas) por semana no plano
   const maiorSemana = Math.max(metaSemana * 60, ...c.porSemana.slice(-8).map((x) => x.min), 60);
@@ -30,6 +30,9 @@ export default async function Page() {
   const fimDeTudo = porArea.flatMap((x) => x.roadmap.map((r) => r.fim)).filter((f): f is string => !!f).sort().pop();
   const semana = aulas.filter((a) => a.done_on && a.done_on > new Date(Date.parse(`${hoje}T12:00:00Z`) - 7 * 86400000).toISOString().slice(0, 10)).length;
   const deHoje = porArea.flatMap((x) => x.hoje);
+  const cursos = projetos.filter((p) => !p.archived).length;
+  const nModulos = disciplinas.filter((d) => projetos.some((p) => p.id === d.project_id && !p.archived)).length;
+  const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
   return (
     <div className="page page--wide">
@@ -43,8 +46,8 @@ export default async function Page() {
       ) : (
         <>
           <div className="nums">
-            <div><small>Aulas no total</small><b>{total}</b><span>{porArea.map((x) => `${x.area.name} ${x.roadmap.reduce((t, r) => t + r.total, 0)}`).join(" · ")}</span></div>
-            <div><small>Concluídas</small><b className="pos">{feitas}</b><span>{pct(feitas, total)}% · faltam {total - feitas}</span></div>
+            <div><small>Cursos</small><b>{cursos}</b><span>{nModulos} {nModulos === 1 ? "módulo" : "módulos"} · {total} aulas</span></div>
+            <div><small>Aulas feitas</small><b className="pos">{feitas}</b><span>de {total} · {pct(feitas, total)}% · faltam {total - feitas}</span></div>
             <div><small>Horas estudadas</small><b>{horas(minutos)}</b><span>{semana} {semana === 1 ? "aula" : "aulas"} nos últimos 7 dias</span></div>
             <div><small>Termina tudo em</small><b className="nums__texto">{fimDeTudo ? dm(fimDeTudo) : "—"}</b><span>No ritmo das aulas por dia</span></div>
           </div>
@@ -91,7 +94,7 @@ export default async function Page() {
                 <header className="estudo-area__cab">
                   <div>
                     <h2>{area.name}</h2>
-                    <small>{area.daily_lessons} {area.daily_lessons === 1 ? "aula" : "aulas"} por dia · {dias(area.weekdays)} · {fe}/{tot} aulas ({pct(fe, tot)}%){fim ? ` · termina em ${dm(fim)}` : ""}</small>
+                    <small>{plural(projs.filter((p) => !p.archived).length, "curso", "cursos")} · {plural(roadmap.length, "módulo", "módulos")} · {fe}/{tot} aulas ({pct(fe, tot)}%) · {area.daily_lessons} {area.daily_lessons === 1 ? "aula" : "aulas"} por dia, {dias(area.weekdays)}{fim ? ` · termina em ${dm(fim)}` : ""}</small>
                     {ritmo && <span className={`ritmo ritmo--${ritmo.diferenca < 0 ? "atras" : ritmo.diferenca > 0 ? "frente" : "em-dia"}`}>{ritmo.diferenca < 0 ? `${-ritmo.diferenca} ${ritmo.diferenca === -1 ? "aula atrasada" : "aulas atrasadas"}` : ritmo.diferenca > 0 ? `${ritmo.diferenca} ${ritmo.diferenca === 1 ? "aula adiantada" : "aulas adiantadas"}` : "No ritmo"}<small> · desde {dm(ritmo.desde)}: {ritmo.feitas} de {ritmo.esperado} até ontem</small></span>}
                   </div>
                   <EditarArea area={area} />
@@ -113,7 +116,7 @@ export default async function Page() {
                       <section key={p.id} className={`bloco estudo-proj${p.archived ? " is-pausado" : ""}`}>
                         <header className="estudo-proj__cab">
                           <i style={{ background: p.color }} aria-hidden />
-                          <div><b>{p.name}</b><small>{p.archived ? "Pausado" : `${f}/${t} aulas · ${pct(f, t)}%${fimP ? ` · termina em ${dm(fimP)}` : ""}`}</small></div>
+                          <div><b>{p.name}</b><small>{p.archived ? `Pausado · ${plural(disciplinas.filter((d) => d.project_id === p.id).length, "módulo", "módulos")}` : `${plural(discs.length, "módulo", "módulos")} · ${f}/${t} aulas · ${pct(f, t)}%${fimP ? ` · termina em ${dm(fimP)}` : ""}`}</small></div>
                           {!p.archived && <MoverFila tabela="study_projects" id={p.id} primeiro={ativos.indexOf(p) === 0} ultimo={ativos.indexOf(p) === ativos.length - 1} />}
                           <EditarProjeto projeto={p} areas={areas} />
                         </header>
@@ -121,7 +124,7 @@ export default async function Page() {
                         {meta && (
                           <p className={`estudo-meta estudo-meta--${meta.cabe ? "ok" : "nao"}`}>
                             <b>Meta {dm(meta.alvo)}: {meta.cabe ? "cabe" : "não cabe"}</b>
-                            <span>{meta.fim ? `No ritmo atual termina em ${dm(meta.fim)}.` : "Sem previsão (a área está sem aulas por dia)."}{!meta.cabe && meta.aulasPorDia ? ` Com ${meta.aulasPorDia.n} aulas por dia em ${area.name}, termina em ${dm(meta.aulasPorDia.fim)}.` : ""}{!meta.cabe && meta.primeiro ? ` Se for o primeiro da fila, termina em ${dm(meta.primeiro)}${meta.primeiro <= meta.alvo ? " e cabe" : ""}.` : ""}{!meta.cabe && !meta.aulasPorDia && !(meta.primeiro && meta.primeiro <= meta.alvo) ? " Mais aulas por dia não adiantam (cada disciplina dá uma aula por dia): vale mudar a data." : ""}</span>
+                            <span>{meta.fim ? `No ritmo atual termina em ${dm(meta.fim)}.` : "Sem previsão (a área está sem aulas por dia)."}{!meta.cabe && meta.aulasPorDia ? ` Com ${meta.aulasPorDia.n} aulas por dia em ${area.name}, termina em ${dm(meta.aulasPorDia.fim)}.` : ""}{!meta.cabe && meta.primeiro ? ` Se for o primeiro da fila, termina em ${dm(meta.primeiro)}${meta.primeiro <= meta.alvo ? " e cabe" : ""}.` : ""}{!meta.cabe && !meta.aulasPorDia && !(meta.primeiro && meta.primeiro <= meta.alvo) ? " Mais aulas por dia não adiantam (cada módulo dá uma aula por dia): vale mudar a data." : ""}</span>
                           </p>
                         )}
                         <ul className="estudo-discs">
@@ -130,7 +133,7 @@ export default async function Page() {
                               <Link href={`/estudos/d/${r.d.id}`} className="estudo-disc">
                                 <b>{r.d.name}</b>
                                 <span className="estudo-disc__barra"><i style={{ width: `${pct(r.feitas, r.total)}%`, background: p.color }} /></span>
-                                <small>{r.feitas}/{r.total}{r.feitas >= r.total && r.total ? " · concluída" : r.inicio && r.inicio > hoje ? ` · começa ${dm(r.inicio)}` : r.fim ? ` · termina ${dm(r.fim)}` : ""}</small>
+                                <small>{r.feitas}/{r.total}{r.feitas >= r.total && r.total ? " · concluído" : r.inicio && r.inicio > hoje ? ` · começa ${dm(r.inicio)}` : r.fim ? ` · termina ${dm(r.fim)}` : ""}</small>
                               </Link>
                               <MoverFila tabela="study_disciplines" id={r.d.id} primeiro={k === 0} ultimo={k === discs.length - 1} />
                             </li>

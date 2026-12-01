@@ -45,7 +45,7 @@ export default async function Page() {
   ]), carregarEstudos(hoje)]);
   // Parcelas que vencem hoje ou já venceram e ainda não foram pagas
   const parcelasHoje = parcelasDoCiclo((parcDb ?? []).map(normalizarParcelamento), "0000-01-01", hoje, hoje);
-  // Estudos: as aulas de hoje de cada área (uma por disciplina na roda)
+  // Estudos: as aulas de hoje de cada área (uma por módulo na roda)
   const aulasHoje = estudo.porArea.flatMap((x) => x.hoje);
   const estudosPendentes = aulasHoje.filter((x) => !x.feita).length;
   const rotas = (rotasDb ?? []).map((x) => {
@@ -200,7 +200,7 @@ export default async function Page() {
             </Bloco>
           )}
 
-          <Bloco titulo="Estudos" n={estudosPendentes} acao={<Link href="/estudos" className="sec__act">Estudos</Link>} vazio={estudo.areas.length ? "Nenhuma aula para hoje." : "Monte as áreas, projetos e disciplinas em Estudos."}>
+          <Bloco titulo="Estudos" n={estudosPendentes} acao={<Link href="/estudos" className="sec__act">Estudos</Link>} vazio={estudo.areas.length ? "Nenhuma aula para hoje." : "Monte as áreas, cursos e módulos em Estudos."}>
               {aulasHoje.length > 0 && (
                 <ul className="aulas-dia">
                   {aulasHoje.map(({ d, p, aula, feita }) => <AulaDoDia key={aula.id} aula={aula} titulo={nomeDaAula(d, aula)} projeto={p.name} cor={p.color} feita={feita} />)}

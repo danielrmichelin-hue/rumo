@@ -1,6 +1,7 @@
 "use client";
 
-// Estudos: o relógio da aula, os formulários (área, projeto, disciplina) e a lista de aulas de uma disciplina.
+// Estudos: o relógio da aula, os formulários (área, curso, módulo) e a lista de aulas de um módulo.
+// No banco: curso = study_projects, módulo = study_disciplines.
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { ArrowDown, ArrowUp, Bell, BellOff, Check, Pause, Pencil, Play, Plus, RotateCcw, Timer, Trash2 } from "lucide-react";
@@ -61,7 +62,7 @@ export function AulaDoDia({ aula, titulo, projeto, cor, feita }: { aula: Aula; t
   );
 }
 
-// ---------- começar, áreas, projetos, disciplinas ----------
+// ---------- começar, áreas, cursos, módulos ----------
 
 export function CriarAreas() {
   const [pendente, iniciar] = useTransition();
@@ -88,7 +89,7 @@ export function EditarArea({ area }: { area: Area }) {
             </div>
             {erro && <p className="note note--err" role="alert">{erro}</p>}
             <div className="detail__foot">
-              <button className="btn btn--ghost btn--sm" type="button" onClick={() => { if (confirm(`Apagar a área "${area.name}" com todos os projetos, disciplinas e aulas dela?`)) iniciar(async () => { await apagarAreaEstudo(area.id); setAberto(false); }); }}><Trash2 aria-hidden />Apagar</button>
+              <button className="btn btn--ghost btn--sm" type="button" onClick={() => { if (confirm(`Apagar a área "${area.name}" com todos os cursos, módulos e aulas dela?`)) iniciar(async () => { await apagarAreaEstudo(area.id); setAberto(false); }); }}><Trash2 aria-hidden />Apagar</button>
               <button className="btn" type="submit" disabled={pendente} style={{ marginLeft: "auto" }}>{pendente ? "Guardando…" : "Guardar"}</button>
             </div>
           </form>
@@ -118,8 +119,8 @@ export function NovoProjeto({ areaId }: { areaId: string }) {
   const avisar = useAvisar();
   return (
     <form className="trilha-novo" onSubmit={(e) => { e.preventDefault(); iniciar(async () => { const r = await criarProjetoEstudo(areaId, nome); if (!r.ok) return avisar({ texto: r.erro ?? "Erro." }); setNome(""); }); }}>
-      <input className="input" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Novo projeto (ex.: Marketing, História)" maxLength={80} aria-label="Novo projeto" />
-      <button className="btn btn--line btn--sm" type="submit" disabled={pendente || !nome.trim()}><Plus aria-hidden />Projeto</button>
+      <input className="input" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Novo curso (ex.: Marketing, História)" maxLength={80} aria-label="Novo curso" />
+      <button className="btn btn--line btn--sm" type="submit" disabled={pendente || !nome.trim()}><Plus aria-hidden />Curso</button>
     </form>
   );
 }
@@ -131,9 +132,9 @@ export function NovaDisciplina({ projetoId }: { projetoId: string }) {
   const avisar = useAvisar();
   return (
     <form className="trilha-novo trilha-novo--disc" onSubmit={(e) => { e.preventDefault(); iniciar(async () => { const r = await criarDisciplina(projetoId, nome, Number(aulas)); if (!r.ok) return avisar({ texto: r.erro ?? "Erro." }); setNome(""); }); }}>
-      <input className="input" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nova disciplina" maxLength={80} aria-label="Nova disciplina" />
+      <input className="input" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Novo módulo (ex.: Tráfego, SEO)" maxLength={80} aria-label="Novo módulo" />
       <label className="trilha-novo__n"><input className="input" inputMode="numeric" value={aulas} onChange={(e) => setAulas(e.target.value.replace(/\D/g, "").slice(0, 4))} aria-label="Quantas aulas" /><small>aulas</small></label>
-      <button className="btn btn--line btn--sm" type="submit" disabled={pendente || !nome.trim() || !Number(aulas)}><Plus aria-hidden />Disciplina</button>
+      <button className="btn btn--line btn--sm" type="submit" disabled={pendente || !nome.trim() || !Number(aulas)}><Plus aria-hidden />Módulo</button>
     </form>
   );
 }
@@ -165,7 +166,7 @@ export function EditarProjeto({ projeto, areas }: { projeto: ProjetoEstudo; area
             <label className="check-line"><input type="checkbox" checked={v.archived} onChange={(e) => setV({ ...v, archived: e.target.checked })} />Pausado (sai da fila e do roadmap)</label>
             {erro && <p className="note note--err" role="alert">{erro}</p>}
             <div className="detail__foot">
-              <button className="btn btn--ghost btn--sm" type="button" onClick={() => { if (confirm(`Apagar o projeto "${projeto.name}" com todas as disciplinas e aulas?`)) iniciar(async () => { await apagarProjetoEstudo(projeto.id); setAberto(false); }); }}><Trash2 aria-hidden />Apagar</button>
+              <button className="btn btn--ghost btn--sm" type="button" onClick={() => { if (confirm(`Apagar o curso "${projeto.name}" com todos os módulos e aulas?`)) iniciar(async () => { await apagarProjetoEstudo(projeto.id); setAberto(false); }); }}><Trash2 aria-hidden />Apagar</button>
               <button className="btn" type="submit" disabled={pendente} style={{ marginLeft: "auto" }}>{pendente ? "Guardando…" : "Guardar"}</button>
             </div>
           </form>
@@ -188,7 +189,7 @@ export function EditarDisciplina({ disciplina, total, projetos, voltar }: { disc
           <form className="detail" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); iniciar(async () => { const r = await salvarDisciplina(disciplina.id, { name: v.name, aulas: Number(v.aulas), project_id: v.project_id }); if (!r.ok) return setErro(r.erro ?? "Erro."); setAberto(false); }); }}>
             <label className="field">Nome<input className="input" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} maxLength={80} /></label>
             <label className="field">Quantas aulas<input className="input" inputMode="numeric" value={v.aulas} onChange={(e) => setV({ ...v, aulas: e.target.value.replace(/\D/g, "").slice(0, 4) })} /></label>
-            <label className="field">Projeto<select className="input" value={v.project_id} onChange={(e) => setV({ ...v, project_id: e.target.value })}>{projetos.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+            <label className="field">Curso<select className="input" value={v.project_id} onChange={(e) => setV({ ...v, project_id: e.target.value })}>{projetos.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
             {erro && <p className="note note--err" role="alert">{erro}</p>}
             <div className="detail__foot">
               <button className="btn btn--ghost btn--sm" type="button" onClick={() => { if (confirm(`Apagar "${disciplina.name}" e as aulas dela?`)) iniciar(async () => { await apagarDisciplina(disciplina.id); setAberto(false); if (voltar) location.assign(voltar); }); }}><Trash2 aria-hidden />Apagar</button>
@@ -201,7 +202,7 @@ export function EditarDisciplina({ disciplina, total, projetos, voltar }: { disc
   );
 }
 
-// ---------- as aulas de uma disciplina ----------
+// ---------- as aulas de um módulo ----------
 
 /** Uma aula na lista: marcar feita (hoje) e abrir para o título, a anotação, a data e os minutos */
 export function LinhaAula({ aula, proxima }: { aula: Aula; proxima: boolean }) {

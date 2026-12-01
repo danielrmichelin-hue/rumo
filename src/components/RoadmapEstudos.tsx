@@ -1,4 +1,4 @@
-// O roadmap de uma área de estudos: uma barra por disciplina, da semana em que começa à semana em que termina,
+// O roadmap de uma área de estudos: uma barra por módulo, da semana em que começa à semana em que termina,
 // com a parte já feita mais forte. Componente do servidor (CSS grid, uma coluna por semana).
 import Link from "next/link";
 import { diferencaDias, diaDaSemana, somarDias } from "@/lib/datas";
@@ -12,7 +12,7 @@ export type LinhaRoadmap = { d: Disciplina; p: ProjetoEstudo; total: number; fei
 
 export function RoadmapEstudos({ linhas, hoje }: { linhas: LinhaRoadmap[]; hoje: string }) {
   const comData = linhas.filter((l) => l.total > 0 && l.inicio && l.fim);
-  if (!comData.length) return <p className="bloco__vazio">O roadmap aparece quando houver disciplinas com aulas.</p>;
+  if (!comData.length) return <p className="bloco__vazio">O roadmap aparece quando houver módulos com aulas.</p>;
   const ini = segunda([hoje, ...comData.map((l) => l.inicio!)].sort()[0]);
   const fimGeral = comData.map((l) => l.fim!).sort().pop()!;
   const n = Math.min(156, Math.floor(diferencaDias(ini, fimGeral) / 7) + 1);
@@ -21,7 +21,7 @@ export function RoadmapEstudos({ linhas, hoje }: { linhas: LinhaRoadmap[]; hoje:
   const hojeCol = semana(hoje);
   return (
     <div className="gantt__rolo">
-      <div className="gantt gantt--estudos" style={{ "--n": n } as React.CSSProperties} role="img" aria-label="Roadmap das disciplinas">
+      <div className="gantt gantt--estudos" style={{ "--n": n } as React.CSSProperties} role="img" aria-label="Roadmap dos módulos">
         <span className="gantt__canto" />
         {semanas.map((s, i) => {
           const novoMes = i === 0 || s.slice(5, 7) !== semanas[i - 1].slice(5, 7);

@@ -1,4 +1,4 @@
-// Uma disciplina: o andamento, quando começa e termina, e as aulas (marcar, título, anotação)
+// Um módulo: o andamento, quando começa e termina, e as aulas (marcar, título, anotação)
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
@@ -7,7 +7,7 @@ import { nomeDaAula } from "@/lib/trilhas";
 import { AulaDoDia, EditarDisciplina, LinhaAula } from "@/components/Trilhas";
 import { carregarEstudos } from "../../dados";
 
-export const metadata = { title: "Disciplina" };
+export const metadata = { title: "Módulo" };
 
 const dm = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}`;
 
@@ -37,7 +37,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <div className="nums">
         <div><small>Concluídas</small><b className="pos">{r.feitas}/{r.total}</b><span>{pct}%</span></div>
         <div><small>Faltam</small><b>{r.restantes}</b><span>{r.restantes === 1 ? "aula" : "aulas"}</span></div>
-        <div><small>{r.inicio && r.inicio <= hoje ? "Começou" : "Começa"}</small><b className="nums__texto">{r.inicio ? dm(r.inicio) : "—"}</b><span>{r.feitas >= r.total && r.total ? "Concluída" : r.fim ? `Termina em ${dm(r.fim)}` : "Fora do roadmap"}</span></div>
+        <div><small>{r.inicio && r.inicio <= hoje ? "Começou" : "Começa"}</small><b className="nums__texto">{r.inicio ? dm(r.inicio) : "—"}</b><span>{r.feitas >= r.total && r.total ? "Concluído" : r.fim ? `Termina em ${dm(r.fim)}` : "Fora do roadmap"}</span></div>
         <div><small>Tempo</small><b>{minutos >= 60 ? `${Math.floor(minutos / 60)}h${minutos % 60 ? String(minutos % 60).padStart(2, "0") : ""}` : `${minutos} min`}</b><span>Nas aulas com o relógio</span></div>
       </div>
 

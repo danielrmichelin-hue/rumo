@@ -116,7 +116,9 @@ Toda a comunicação, a interface e os textos são em **português do Brasil**.
   semana do calendário em `src/lib/semana.ts`; resumo de projeto (progresso, entrega, próximo passo) em
   `src/lib/projetos.ts`; cálculo das Rotas (ritmo, previsão, recálculo, próximo passo, igual ao simulador do Book)
   em `src/lib/rotas.ts`; **Estudos (refeito 24/11/2026, o Daniel estuda com IA)**: Área (Profissional: 2 aulas por dia; Intelectual: 1; seg a sex) >
-  Projeto (Marketing, História…) > Disciplina (Psicologia do Consumidor…) > Aulas numeradas (1 aula = 1 hora), migração 0026
+  **Curso** (Marketing, História…) > **Módulo** (Psicologia do Consumidor, Tráfego, SEO… até ~30 aulas) > Aulas numeradas (1 aula = 1 hora).
+  Na tela é Curso e Módulo (decisão do Daniel, 01/12/2026); no banco e no código seguem `study_projects`/projeto e
+  `study_disciplines`/disciplina. A página conta cursos, módulos e aulas (geral, por área e por curso). Migração 0026
   (`study_areas`, `study_projects`, `study_disciplines`, `study_lessons`). As disciplinas da área andam em paralelo: a cada dia de
   estudo, as N primeiras da fila (ordem dos projetos e das disciplinas, setas ↑↓) com aula dão uma aula cada; quando uma acaba, a
   próxima entra. Roadmap recalculado de hoje com o que falta (`roadmapDaArea`, `aulasDeHoje` em `src/lib/trilhas.ts`; dados em
