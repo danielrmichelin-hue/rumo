@@ -4,7 +4,7 @@
 // No banco: curso = study_projects, módulo = study_disciplines.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { ArrowDown, ArrowUp, Bell, BellOff, Check, Pause, Pencil, Play, Plus, RotateCcw, Timer, Trash2 } from "lucide-react";
 import {
   apagarAreaEstudo, apagarAula, apagarDisciplina, apagarProjetoEstudo, concluirAula, criarAreaEstudo, criarAreasEstudo, criarDisciplina, criarProjetoEstudo, desfazerAula,
@@ -286,4 +286,12 @@ export function LembreteEstudo({ hora }: { hora: string | null }) {
       {hora && v === hora.slice(0, 5) && <button className="icon-btn" type="button" aria-label="Desligar o aviso" disabled={pendente} onClick={() => { setV(""); guardar(null); }}><BellOff size={15} /></button>}
     </form>
   );
+}
+
+/** No celular, a barra de cursos rola até a aba aberta */
+export function RolarAbaAtual({ chave }: { chave: string }) {
+  useEffect(() => {
+    document.querySelector(".tabs--cursos [aria-current='page']")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [chave]);
+  return null;
 }

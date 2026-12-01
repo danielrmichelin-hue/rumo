@@ -126,7 +126,7 @@ Toda a comunicação, a interface e os textos são em **português do Brasil**.
   Ajusta-se no lápis da área ("Um por vez" / "2 juntos"…). Roadmap recalculado de hoje com o que falta (`roadmapDaArea`, `aulasDeHoje` em `src/lib/trilhas.ts`; dados em
   `estudos/dados.ts`; gráfico em `src/components/RoadmapEstudos.tsx`). Página `/estudos` **em abas** (pedido do Daniel, 01/12/2026):
   Painel (números, aulas de hoje, um cartão por curso, constância, áreas com roadmap e aulas por dia) e uma aba por curso (`?c=<id>`,
-  pausados no fim; o "+" cria curso e abre a aba dele): números do curso, aulas de hoje do curso, módulos (em andamento / na fila /
+  agrupadas por área com o nome da área antes, pausados no fim do grupo; no computador a barra quebra linha, no celular desliza e rola até a aba aberta; o "+" cria curso e abre a aba dele): números do curso, aulas de hoje do curso, módulos (em andamento / na fila /
   concluído, setas da ordem, + Módulo) e roadmap do curso. `/estudos/d/[id]` é o módulo (aulas: marcar, título, anotação, data,
   minutos) e volta para a aba do curso. No Hoje, as aulas do dia (`AulaDoDia` em `src/components/Trilhas.tsx`):
   "Começar" põe a aula no **relógio do canto** (`RelogioDoCanto` em `src/components/Relogio.tsx`, montado na casca, em todas as telas;

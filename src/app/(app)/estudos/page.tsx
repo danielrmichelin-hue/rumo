@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ehId, hojeISO, SEMANA_CURTA } from "@/lib/datas";
 import { constancia, metaDoProjeto, nomeDaAula, type ProjetoEstudo } from "@/lib/trilhas";
 import { createClient } from "@/lib/supabase/server";
-import { AulaDoDia, CriarAreas, EditarArea, EditarProjeto, LembreteEstudo, MoverFila, NovaArea, NovaDisciplina, NovoCurso } from "@/components/Trilhas";
+import { AulaDoDia, CriarAreas, EditarArea, EditarProjeto, LembreteEstudo, MoverFila, NovaArea, NovaDisciplina, NovoCurso, RolarAbaAtual } from "@/components/Trilhas";
 import { RoadmapEstudos } from "@/components/RoadmapEstudos";
 import { carregarEstudos } from "./dados";
 
@@ -71,16 +71,26 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         <>
           <nav className="tabs tabs--cursos" aria-label="Cursos">
             <Link href="/estudos" aria-current={!curso ? "page" : undefined}>Painel</Link>
-            {cursos.map((p) => {
-              const n = deHoje.filter((x) => x.p.id === p.id && !x.feita).length;
+            {[...areas.map((a) => ({ id: a.id, nome: a.name })), { id: "", nome: "Sem área" }].map((g) => {
+              const doGrupo = cursos.filter((p) => (g.id ? p.area_id === g.id : !ordemArea.has(p.area_id)));
+              if (!doGrupo.length) return null;
               return (
-                <Link key={p.id} href={`/estudos?c=${p.id}`} aria-current={curso?.id === p.id ? "page" : undefined} className={p.archived ? "is-pausado" : undefined}>
-                  <i style={{ background: p.color }} aria-hidden />{p.name}{n > 0 && <em title={`${n} ${n === 1 ? "aula" : "aulas"} hoje`}>{n}</em>}
-                </Link>
+                <span key={g.id || "sem"} className="tabs__grupo" role="group" aria-label={g.nome}>
+                  <small>{g.nome}</small>
+                  {doGrupo.map((p) => {
+                    const n = deHoje.filter((x) => x.p.id === p.id && !x.feita).length;
+                    return (
+                      <Link key={p.id} href={`/estudos?c=${p.id}`} aria-current={curso?.id === p.id ? "page" : undefined} className={p.archived ? "is-pausado" : undefined}>
+                        <i style={{ background: p.color }} aria-hidden />{p.name}{n > 0 && <em title={`${n} ${n === 1 ? "aula" : "aulas"} hoje`}>{n}</em>}
+                      </Link>
+                    );
+                  })}
+                </span>
               );
             })}
             <NovoCurso areas={areas} />
           </nav>
+          <RolarAbaAtual chave={curso?.id ?? "painel"} />
           {curso ? <AbaCurso d={d} p={curso} hoje={hoje} /> : <AbaPainel d={d} cursos={cursos} hoje={hoje} />}
         </>
       )}
