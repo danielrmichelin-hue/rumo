@@ -21,7 +21,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!doArea || !r) notFound();
   const aulas = [...aulasDe(id)].sort((a, b) => a.number - b.number);
   const minutos = aulas.reduce((t, a) => t + (a.done_on ? a.minutes ?? 0 : 0), 0);
-  const deHoje = doArea.hoje.find((x) => x.d.id === id);
+  const deHoje = doArea.hoje.filter((x) => x.d.id === id);
   const pct = r.total ? Math.round((r.feitas / r.total) * 100) : 0;
   return (
     <div className="page">
@@ -41,10 +41,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <div><small>Tempo</small><b>{minutos >= 60 ? `${Math.floor(minutos / 60)}h${minutos % 60 ? String(minutos % 60).padStart(2, "0") : ""}` : `${minutos} min`}</b><span>Nas aulas com o relógio</span></div>
       </div>
 
-      {deHoje && (
+      {deHoje.length > 0 && (
         <section className="bloco" style={{ marginBottom: 16 }}>
           <h2 className="sec__h">Hoje</h2>
-          <ul className="aulas-dia"><AulaDoDia aula={deHoje.aula} titulo={nomeDaAula(r.d, deHoje.aula)} projeto={r.p.name} cor={r.p.color} feita={deHoje.feita} /></ul>
+          <ul className="aulas-dia">{deHoje.map((x) => <AulaDoDia key={x.aula.id} aula={x.aula} titulo={nomeDaAula(r.d, x.aula)} projeto={r.p.name} cor={r.p.color} feita={x.feita} />)}</ul>
         </section>
       )}
 

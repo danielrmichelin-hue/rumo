@@ -1,22 +1,23 @@
 // Estudos: Área (Profissional, Intelectual) > Projeto > Disciplina > Aulas numeradas.
-// Cada área tem N aulas por dia (1 aula = 1 hora) em certos dias da semana; as disciplinas andam em paralelo:
-// a cada dia, as N primeiras da fila que ainda têm aula dão uma aula cada. Quando uma acaba, a próxima entra.
+// Cada área tem N aulas por dia (1 aula = 1 hora) em certos dias da semana e K módulos ao mesmo tempo (modules_at_once):
+// a cada dia, as N aulas se dividem entre os K primeiros módulos da fila que ainda têm aula (K = 1: um módulo por vez,
+// todas as aulas do dia são dele). Quando um acaba, mesmo no meio do dia, o próximo da fila entra.
 // O roadmap é recalculado a partir de hoje com o que falta: se faltar um dia, as datas andam sozinhas.
 import { diaDaSemana, somarDias } from "./datas";
 
-export type Area = { id: string; name: string; daily_lessons: number; weekdays: number[]; position: number };
+export type Area = { id: string; name: string; daily_lessons: number; modules_at_once: number; weekdays: number[]; position: number };
 export type ProjetoEstudo = { id: string; area_id: string; name: string; color: string; position: number; archived: boolean; target_on?: string | null };
 export type Disciplina = { id: string; project_id: string; name: string; position: number };
 export type Aula = { id: string; discipline_id: string; number: number; title: string | null; done_on: string | null; minutes: number | null; note: string | null };
 
-export const CAMPOS_AREA = "id, name, daily_lessons, weekdays, position";
+export const CAMPOS_AREA = "id, name, daily_lessons, modules_at_once, weekdays, position";
 export const CAMPOS_PROJETO_ESTUDO = "id, area_id, name, color, position, archived, target_on";
 export const CAMPOS_DISCIPLINA = "id, project_id, name, position";
 export const CAMPOS_AULA = "id, discipline_id, number, title, done_on, minutes, note";
 export const CORES_PROJETO = ["#6C4ED9", "#2a78d6", "#1baf7a", "#eb6834", "#e87ba4", "#eda100", "#008300", "#e34948"];
 
 export const normalizarArea = (a: Record<string, unknown>): Area => ({
-  ...(a as Area), daily_lessons: Number(a.daily_lessons ?? 0), position: Number(a.position ?? 0),
+  ...(a as Area), daily_lessons: Number(a.daily_lessons ?? 0), modules_at_once: Math.max(1, Number(a.modules_at_once ?? 1)), position: Number(a.position ?? 0),
   weekdays: (Array.isArray(a.weekdays) ? a.weekdays : [1, 2, 3, 4, 5]).map(Number).filter((d) => d >= 0 && d <= 6),
 });
 
@@ -52,8 +53,34 @@ export function situacaoDisciplina(aulas: Aula[], hoje: string): Omit<Situacao, 
 export const diaDeEstudo = (area: Pick<Area, "weekdays">, dia: string) => area.weekdays.includes(diaDaSemana(dia));
 
 /**
+ * As aulas de um dia de estudo: quantas cada módulo dá. As N vagas vão para os K primeiros módulos da fila com aula,
+ * uma de cada vez para quem deu menos no dia; se um acaba, o próximo da fila entra. Hoje, as aulas já feitas ocupam as vagas delas.
+ */
+export function aulasDoDia(area: Pick<Area, "daily_lessons" | "modules_at_once">, fila: string[], restantes: (id: string) => number, feitasHoje: Map<string, number> = new Map()) {
+  const uso = new Map<string, number>();
+  let vagas = Math.max(0, area.daily_lessons);
+  for (const [id, n] of feitasHoje) if (n > 0) { uso.set(id, n); vagas -= n; }
+  const k = Math.max(1, Math.min(area.modules_at_once, area.daily_lessons || 1));
+  const novas = new Map<string, number>();
+  const sobra = (id: string) => restantes(id) - (novas.get(id) ?? 0);
+  // Na roda: quem já deu aula hoje e os primeiros da fila com aula, até K módulos
+  const roda = fila.filter((id) => uso.has(id));
+  for (const id of fila) if (roda.length < k && !roda.includes(id) && sobra(id) > 0) roda.push(id);
+  const noDia = (id: string) => (uso.get(id) ?? 0) + (novas.get(id) ?? 0);
+  while (vagas > 0) {
+    // A vaga vai para quem da roda deu menos aulas no dia (empate: o primeiro da fila)
+    const alvo = roda.filter((id) => sobra(id) > 0).sort((x, y) => noDia(x) - noDia(y))[0];
+    if (alvo) { novas.set(alvo, (novas.get(alvo) ?? 0) + 1); vagas--; continue; }
+    const prox = fila.find((id) => !roda.includes(id) && sobra(id) > 0); // todos da roda acabaram: entra o próximo da fila
+    if (!prox) break;
+    roda.push(prox);
+  }
+  return { feitas: uso, novas };
+}
+
+/**
  * O roadmap da área a partir de hoje: em que dia cada disciplina começa e termina.
- * Hoje conta: quem já deu aula hoje ocupa o seu lugar do dia; os outros lugares de hoje ainda podem ser feitos.
+ * Hoje conta: as aulas já feitas hoje ocupam as vagas delas; as outras vagas de hoje ainda podem ser feitas.
  */
 export function roadmapDaArea(area: Area, fila: { d: Disciplina; p: ProjetoEstudo }[], aulasDe: (id: string) => Aula[], hoje: string) {
   const sit = new Map(fila.map(({ d }) => [d.id, situacaoDisciplina(aulasDe(d.id), hoje)]));
@@ -65,35 +92,37 @@ export function roadmapDaArea(area: Area, fila: { d: Disciplina; p: ProjetoEstud
     if (aulas.length) inicio.set(d.id, aulas[0]);
     if (sit.get(d.id)!.restantes === 0 && sit.get(d.id)!.total > 0) fim.set(d.id, aulas[aulas.length - 1] ?? hoje);
   }
-  const vagas = Math.max(0, area.daily_lessons);
-  if (vagas > 0 && area.weekdays.length) {
+  const ids = fila.map(({ d }) => d.id);
+  if (area.daily_lessons > 0 && area.weekdays.length) {
     let dia = hoje;
     for (let passo = 0; passo < 5000 && [...restantes.values()].some((r) => r > 0); passo++, dia = somarDias(dia, 1)) {
       if (!diaDeEstudo(area, dia)) continue;
-      // Hoje, quem já deu aula hoje está na roda (mesmo que tenha acabado hoje) e já gastou a vaga
-      const naRoda = fila.filter(({ d }) => restantes.get(d.id)! > 0 || (dia === hoje && sit.get(d.id)!.feitaHoje)).slice(0, vagas);
-      for (const { d } of naRoda) {
-        if (dia === hoje && sit.get(d.id)!.feitaHoje) continue;
-        if (restantes.get(d.id)! <= 0) continue;
-        if (!inicio.has(d.id)) inicio.set(d.id, dia);
-        const r = restantes.get(d.id)! - 1;
-        restantes.set(d.id, r);
-        if (r === 0) fim.set(d.id, dia);
+      const feitasHoje = dia === hoje ? new Map(ids.map((id) => [id, aulasDe(id).filter((a) => a.done_on === hoje).length])) : undefined;
+      const { novas } = aulasDoDia(area, ids, (id) => restantes.get(id)!, feitasHoje);
+      for (const [id, n] of novas) {
+        if (!inicio.has(id)) inicio.set(id, dia);
+        const r = restantes.get(id)! - n;
+        restantes.set(id, r);
+        if (r === 0) fim.set(id, dia);
       }
     }
   }
   return fila.map(({ d, p }) => ({ d, p, ...sit.get(d.id)!, inicio: inicio.get(d.id) ?? null, fim: fim.get(d.id) ?? null }));
 }
 
-/** As aulas de hoje numa área: uma de cada disciplina na roda (a feita hoje, ou a próxima) */
+/** As aulas de hoje numa área, aula por aula: as feitas hoje e as próximas de cada módulo na roda */
 export function aulasDeHoje(area: Area, fila: { d: Disciplina; p: ProjetoEstudo }[], aulasDe: (id: string) => Aula[], hoje: string) {
   if (!diaDeEstudo(area, hoje) || area.daily_lessons <= 0) return [];
-  return fila
-    .map(({ d, p }) => ({ d, p, s: situacaoDisciplina(aulasDe(d.id), hoje) }))
-    .filter(({ s }) => s.restantes > 0 || s.feitaHoje)
-    .slice(0, area.daily_lessons)
-    .map(({ d, p, s }) => ({ d, p, aula: (s.feitaHoje ?? s.proxima)!, feita: !!s.feitaHoje, s }))
-    .filter((x) => x.aula);
+  const ids = fila.map(({ d }) => d.id);
+  const ordem = (id: string) => [...aulasDe(id)].sort((a, b) => a.number - b.number);
+  const feitasHoje = new Map(ids.map((id) => [id, aulasDe(id).filter((a) => a.done_on === hoje).length]));
+  const { novas } = aulasDoDia(area, ids, (id) => aulasDe(id).filter((a) => !a.done_on).length, feitasHoje);
+  return fila.flatMap(({ d, p }) => {
+    const todas = ordem(d.id);
+    const feitas = todas.filter((a) => a.done_on === hoje).map((aula) => ({ d, p, aula, feita: true }));
+    const proximas = todas.filter((a) => !a.done_on).slice(0, novas.get(d.id) ?? 0).map((aula) => ({ d, p, aula, feita: false }));
+    return [...feitas, ...proximas];
+  });
 }
 
 // ---------- ritmo, constância e meta de data ----------

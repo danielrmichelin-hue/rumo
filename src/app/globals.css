@@ -1945,3 +1945,4 @@ html[data-relogio="aberto"] .page { padding-bottom: 420px; }
   .curso-cab h2 { font-size: 22px; }
   .modulo { padding: 10px 6px; gap: 6px 10px; }
 }
+.field__dica { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 400; line-height: 1.45; color: var(--text-2); }

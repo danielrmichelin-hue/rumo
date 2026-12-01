@@ -77,23 +77,41 @@ async function avisosDe(sb: any, uid: string, fingida: number | null): Promise<A
   const { data: perfil } = await sb.from("profiles").select("study_reminder").eq("user_id", uid).maybeSingle();
   if (perfil?.study_reminder && min >= minutos(perfil.study_reminder) && min < minutos(perfil.study_reminder) + 10) {
     const [{ data: areas }, { data: projs }, { data: discs }, { data: aulas }] = await Promise.all([
-      sb.from("study_areas").select("id, daily_lessons, weekdays, position").eq("user_id", uid).order("position"),
+      sb.from("study_areas").select("id, daily_lessons, modules_at_once, weekdays, position").eq("user_id", uid).order("position"),
       sb.from("study_projects").select("id, area_id, position, name, archived").eq("user_id", uid).eq("archived", false),
       sb.from("study_disciplines").select("id, project_id, name, position").eq("user_id", uid),
       sb.from("study_lessons").select("discipline_id, number, done_on").eq("user_id", uid).range(0, 9999),
     ]);
+    type L = { discipline_id: string; number: number; done_on: string | null };
     const pendentes: string[] = [];
+    let total = 0;
     for (const a of areas ?? []) {
       if (!(a.weekdays ?? []).includes(dow) || a.daily_lessons <= 0) continue;
-      const fila = (projs ?? []).filter((p: { area_id: string }) => p.area_id === a.id).sort((x: { position: number }, y: { position: number }) => x.position - y.position)
+      const fila: { id: string; name: string }[] = (projs ?? []).filter((p: { area_id: string }) => p.area_id === a.id).sort((x: { position: number }, y: { position: number }) => x.position - y.position)
         .flatMap((p: { id: string }) => (discs ?? []).filter((d: { project_id: string }) => d.project_id === p.id).sort((x: { position: number }, y: { position: number }) => x.position - y.position));
-      const naRoda = fila.map((d: { id: string; name: string }) => {
-        const minhas = (aulas ?? []).filter((l: { discipline_id: string }) => l.discipline_id === d.id).sort((x: { number: number }, y: { number: number }) => x.number - y.number);
-        return { d, proxima: minhas.find((l: { done_on: string | null }) => !l.done_on), hoje: minhas.some((l: { done_on: string | null }) => l.done_on === dia) };
-      }).filter((x: { proxima?: unknown; hoje: boolean }) => x.proxima || x.hoje).slice(0, a.daily_lessons);
-      for (const x of naRoda) if (!x.hoje && x.proxima) pendentes.push(`${x.d.name} · Aula ${x.proxima.number}`);
+      const minhas = (id: string) => ((aulas ?? []) as L[]).filter((l) => l.discipline_id === id).sort((x, y) => x.number - y.number);
+      // As vagas do dia: as feitas hoje ocupam as delas; o resto vai para os K primeiros da fila com aula (K = módulos ao mesmo tempo)
+      let vagas = a.daily_lessons;
+      const novas = new Map<string, number>(), feitas = new Map<string, number>(), roda: string[] = [];
+      for (const d of fila) { const n = minhas(d.id).filter((l) => l.done_on === dia).length; if (n) { roda.push(d.id); feitas.set(d.id, n); vagas -= n; } }
+      const noDia = (id: string) => (feitas.get(id) ?? 0) + (novas.get(id) ?? 0);
+      const sobra = (id: string) => minhas(id).filter((l) => !l.done_on).length - (novas.get(id) ?? 0);
+      const k = Math.max(1, Math.min(a.modules_at_once ?? 1, a.daily_lessons));
+      for (const d of fila) if (roda.length < k && !roda.includes(d.id) && sobra(d.id) > 0) roda.push(d.id);
+      while (vagas > 0) {
+        const alvo = roda.filter((id) => sobra(id) > 0).sort((x, y) => noDia(x) - noDia(y))[0];
+        if (alvo) { novas.set(alvo, (novas.get(alvo) ?? 0) + 1); vagas--; continue; }
+        const prox = fila.find((d) => !roda.includes(d.id) && sobra(d.id) > 0); if (!prox) break; roda.push(prox.id);
+      }
+      for (const d of fila) {
+        const n = novas.get(d.id) ?? 0;
+        if (!n) continue;
+        const nums = minhas(d.id).filter((l) => !l.done_on).slice(0, n).map((l) => l.number);
+        total += nums.length;
+        pendentes.push(`${d.name} · ${nums.length === 1 ? `Aula ${nums[0]}` : `Aulas ${nums.join(" e ")}`}`);
+      }
     }
-    if (pendentes.length) avisos.push({ chave: `estudo:${dia}`, title: pendentes.length === 1 ? "Aula de hoje" : `${pendentes.length} aulas de hoje`, body: pendentes.join(" · "), url: "/hoje" });
+    if (pendentes.length) avisos.push({ chave: `estudo:${dia}`, title: total === 1 ? "Aula de hoje" : `${total} aulas de hoje`, body: pendentes.join(" · "), url: "/hoje" });
   }
 
   // Contas e parcelas: às 9h

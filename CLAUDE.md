@@ -105,7 +105,7 @@ Toda a comunicação, a interface e os textos são em **português do Brasil**.
   pg_cron `rumo-avisos` a cada 5 min chamando a função `avisos`) e 0018 (`study_questions`: exercícios com acertos por matéria/tema;
   `study_mocks`: provas e notas) e 0019 (notas decimais em `study_mocks`) e 0020 (`profiles.hidden_areas`: áreas escondidas da lateral;
   `profiles.capture_token` e as funções `rumo_contextos_por_chave`/`rumo_capturar_por_chave` para o atalho da Siri em
-  `src/app/api/capturar/route.ts`, rota pública com a chave) e 0022 (`fin_accounts`, `account_id`, `fin_categories`, `paid_before`) e 0023 (`plan_steps` nos investimentos: o plano em degraus) e 0024 (`rumo_espelhar_planilha`: o espelho da planilha numa transação) e 0025 (a mesma função com WHERE em todo UPDATE: a API do Supabase recusa UPDATE sem WHERE) e 0026 (Estudos refeitos: áreas, projetos, disciplinas e aulas) e 0027 (`study_projects.target_on`: meta de data do projeto; `profiles.study_reminder`: horário do aviso das aulas) e 0021 (`profiles.ical_url`: agenda do Google pelo endereço
+  `src/app/api/capturar/route.ts`, rota pública com a chave) e 0022 (`fin_accounts`, `account_id`, `fin_categories`, `paid_before`) e 0023 (`plan_steps` nos investimentos: o plano em degraus) e 0024 (`rumo_espelhar_planilha`: o espelho da planilha numa transação) e 0025 (a mesma função com WHERE em todo UPDATE: a API do Supabase recusa UPDATE sem WHERE) e 0026 (Estudos refeitos: áreas, projetos, disciplinas e aulas) e 0027 (`study_projects.target_on`: meta de data do projeto; `profiles.study_reminder`: horário do aviso das aulas) e 0028 (`study_areas.modules_at_once`: módulos ao mesmo tempo) e 0021 (`profiles.ical_url`: agenda do Google pelo endereço
   secreto iCal, lida em `src/lib/ical.ts` com cache de 5 min e mostrada no Hoje, Calendário e Semana; ids `g-…` abrem o Google
   Agenda; dia inteiro fica de fora) já aplicadas. Mudanças de banco = **nova migração numerada**, nunca editar
   a anterior depois de aplicada.
@@ -119,9 +119,11 @@ Toda a comunicação, a interface e os textos são em **português do Brasil**.
   **Curso** (Marketing, História…) > **Módulo** (Psicologia do Consumidor, Tráfego, SEO… até ~30 aulas) > Aulas numeradas (1 aula = 1 hora).
   Na tela é Curso e Módulo (decisão do Daniel, 01/12/2026); no banco e no código seguem `study_projects`/projeto e
   `study_disciplines`/disciplina. A página conta cursos, módulos e aulas (geral, por área e por curso). Migração 0026
-  (`study_areas`, `study_projects`, `study_disciplines`, `study_lessons`). As disciplinas da área andam em paralelo: a cada dia de
-  estudo, as N primeiras da fila (ordem dos projetos e das disciplinas, setas ↑↓) com aula dão uma aula cada; quando uma acaba, a
-  próxima entra. Roadmap recalculado de hoje com o que falta (`roadmapDaArea`, `aulasDeHoje` em `src/lib/trilhas.ts`; dados em
+  (`study_areas`, `study_projects`, `study_disciplines`, `study_lessons`). Cada área tem N aulas por dia e K módulos ao mesmo tempo
+  (`modules_at_once`, migração 0028; padrão 1 = **um módulo por vez**, conselho do gerente de estudos do Daniel, 01/12/2026: as N aulas
+  do dia são do mesmo módulo). A cada dia de estudo, as N vagas vão para os K primeiros módulos da fila (ordem dos cursos e dos módulos,
+  setas ↑↓), uma de cada vez para quem deu menos aulas no dia; quando um acaba, mesmo no meio do dia, o próximo entra (`aulasDoDia`).
+  Ajusta-se no lápis da área ("Um por vez" / "2 juntos"…). Roadmap recalculado de hoje com o que falta (`roadmapDaArea`, `aulasDeHoje` em `src/lib/trilhas.ts`; dados em
   `estudos/dados.ts`; gráfico em `src/components/RoadmapEstudos.tsx`). Página `/estudos` **em abas** (pedido do Daniel, 01/12/2026):
   Painel (números, aulas de hoje, um cartão por curso, constância, áreas com roadmap e aulas por dia) e uma aba por curso (`?c=<id>`,
   pausados no fim; o "+" cria curso e abre a aba dele): números do curso, aulas de hoje do curso, módulos (em andamento / na fila /

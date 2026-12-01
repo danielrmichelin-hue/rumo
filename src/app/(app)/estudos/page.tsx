@@ -14,6 +14,7 @@ const dm = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}/${iso.slice(2, 4
 const horas = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, "0") : ""}` : `${min} min`);
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+const juntos = (a: { modules_at_once: number; daily_lessons: number }) => (Math.min(a.modules_at_once, a.daily_lessons) <= 1 ? "um módulo por vez" : `${Math.min(a.modules_at_once, a.daily_lessons)} módulos juntos`);
 const dias = (w: number[]) => {
   const s = [...w].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
   return s.join() === "1,2,3,4,5" ? "seg a sex" : s.join() === "1,2,3,4,5,6" ? "seg a sáb" : s.length === 7 ? "todo dia" : s.map((d) => SEMANA_CURTA[d]).join(", ");
@@ -40,7 +41,7 @@ function Meta({ meta, area }: { meta: NonNullable<ReturnType<typeof resumoDoCurs
   return (
     <p className={`estudo-meta estudo-meta--${meta.cabe ? "ok" : "nao"}`}>
       <b>Meta {dm(meta.alvo)}: {meta.cabe ? "cabe" : "não cabe"}</b>
-      <span>{meta.fim ? `No ritmo atual termina em ${dm(meta.fim)}.` : "Sem previsão (a área está sem aulas por dia)."}{!meta.cabe && meta.aulasPorDia ? ` Com ${meta.aulasPorDia.n} aulas por dia em ${area}, termina em ${dm(meta.aulasPorDia.fim)}.` : ""}{!meta.cabe && meta.primeiro ? ` Se for o primeiro da fila, termina em ${dm(meta.primeiro)}${meta.primeiro <= meta.alvo ? " e cabe" : ""}.` : ""}{!meta.cabe && !meta.aulasPorDia && !(meta.primeiro && meta.primeiro <= meta.alvo) ? " Mais aulas por dia não adiantam (cada módulo dá uma aula por dia): vale mudar a data." : ""}</span>
+      <span>{meta.fim ? `No ritmo atual termina em ${dm(meta.fim)}.` : "Sem previsão (a área está sem aulas por dia)."}{!meta.cabe && meta.aulasPorDia ? ` Com ${meta.aulasPorDia.n} aulas por dia em ${area}, termina em ${dm(meta.aulasPorDia.fim)}.` : ""}{!meta.cabe && meta.primeiro ? ` Se for o primeiro da fila, termina em ${dm(meta.primeiro)}${meta.primeiro <= meta.alvo ? " e cabe" : ""}.` : ""}{!meta.cabe && !meta.aulasPorDia && !(meta.primeiro && meta.primeiro <= meta.alvo) ? " Nem com 12 aulas por dia: vale mudar a data." : ""}</span>
     </p>
   );
 }
@@ -173,7 +174,7 @@ function AbaPainel({ d, cursos, hoje }: { d: Dados; cursos: ProjetoEstudo[]; hoj
             <header className="estudo-area__cab">
               <div>
                 <h3>{area.name}</h3>
-                <small>{area.daily_lessons} {area.daily_lessons === 1 ? "aula" : "aulas"} por dia, {dias(area.weekdays)} · {plural(nCursos, "curso", "cursos")} · {fe}/{tot} aulas{fim ? ` · termina em ${dm(fim)}` : ""}</small>
+                <small>{area.daily_lessons} {area.daily_lessons === 1 ? "aula" : "aulas"} por dia{area.daily_lessons > 1 ? `, ${juntos(area)}` : ""}, {dias(area.weekdays)} · {plural(nCursos, "curso", "cursos")} · {fe}/{tot} aulas{fim ? ` · termina em ${dm(fim)}` : ""}</small>
                 {ritmo && <span className={`ritmo ritmo--${ritmo.diferenca < 0 ? "atras" : ritmo.diferenca > 0 ? "frente" : "em-dia"}`}>{ritmo.diferenca < 0 ? `${-ritmo.diferenca} ${ritmo.diferenca === -1 ? "aula atrasada" : "aulas atrasadas"}` : ritmo.diferenca > 0 ? `${ritmo.diferenca} ${ritmo.diferenca === 1 ? "aula adiantada" : "aulas adiantadas"}` : "No ritmo"}<small> · desde {dm(ritmo.desde)}: {ritmo.feitas} de {ritmo.esperado} até ontem</small></span>}
               </div>
               <EditarArea area={area} />
@@ -252,7 +253,7 @@ function AbaCurso({ d, p, hoje }: { d: Dados; p: ProjetoEstudo; hoje: string }) 
 
       {!p.archived && r.linhas.length > 0 && (
         <section className="bloco" style={{ marginTop: 16 }}>
-          <h2 className="sec__h">Roadmap<span className="sec__act">{r.area?.area.daily_lessons ?? 0} em paralelo na área</span></h2>
+          <h2 className="sec__h">Roadmap<span className="sec__act">{r.area ? `${r.area.area.daily_lessons} ${r.area.area.daily_lessons === 1 ? "aula" : "aulas"} por dia${r.area.area.daily_lessons > 1 ? `, ${juntos(r.area.area)}` : ""}` : ""}</span></h2>
           <RoadmapEstudos linhas={r.linhas} hoje={hoje} />
         </section>
       )}

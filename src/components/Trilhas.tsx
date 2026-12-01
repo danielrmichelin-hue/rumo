@@ -72,7 +72,7 @@ export function CriarAreas() {
 
 export function EditarArea({ area }: { area: Area }) {
   const [aberto, setAberto] = useState(false);
-  const [v, setV] = useState({ name: area.name, aulas: String(area.daily_lessons), dias: area.weekdays });
+  const [v, setV] = useState({ name: area.name, aulas: String(area.daily_lessons), juntos: area.modules_at_once, dias: area.weekdays });
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
   return (
@@ -80,9 +80,17 @@ export function EditarArea({ area }: { area: Area }) {
       <button type="button" className="icon-btn" aria-label={`Ajustar ${area.name}`} onClick={() => setAberto(true)}><Pencil size={15} /></button>
       {aberto && (
         <Painel titulo={area.name} fechar={() => setAberto(false)}>
-          <form className="detail" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); iniciar(async () => { const r = await salvarAreaEstudo(area.id, { name: v.name, daily_lessons: Number(v.aulas), weekdays: v.dias }); if (!r.ok) return setErro(r.erro ?? "Erro."); setAberto(false); }); }}>
+          <form className="detail" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); iniciar(async () => { const r = await salvarAreaEstudo(area.id, { name: v.name, daily_lessons: Number(v.aulas), modules_at_once: Math.min(v.juntos, Math.max(1, Number(v.aulas))), weekdays: v.dias }); if (!r.ok) return setErro(r.erro ?? "Erro."); setAberto(false); }); }}>
             <label className="field">Nome<input className="input" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} maxLength={60} /></label>
             <label className="field">Aulas por dia (1 aula = 1 hora)<input className="input" inputMode="numeric" value={v.aulas} onChange={(e) => setV({ ...v, aulas: e.target.value.replace(/\D/g, "").slice(0, 2) })} /></label>
+            {Number(v.aulas) > 1 && (
+              <div className="field">Módulos ao mesmo tempo
+                <span className="chips">{Array.from({ length: Math.min(4, Number(v.aulas)) }, (_, i) => i + 1).map((n) => (
+                  <button key={n} type="button" className="chip" aria-pressed={Math.min(v.juntos, Number(v.aulas)) === n} onClick={() => setV({ ...v, juntos: n })}>{n === 1 ? "Um por vez" : `${n} juntos`}</button>
+                ))}</span>
+                <small className="field__dica">{Math.min(v.juntos, Number(v.aulas)) === 1 ? `As ${v.aulas} aulas do dia são do mesmo módulo; quando ele acaba, entra o próximo da fila.` : `As ${v.aulas} aulas do dia se dividem entre os ${Math.min(v.juntos, Number(v.aulas))} primeiros módulos da fila.`}</small>
+              </div>
+            )}
             <div className="field">Dias de estudo
               <span className="chips">{[1, 2, 3, 4, 5, 6, 0].map((d) => (
                 <button key={d} type="button" className="chip" aria-pressed={v.dias.includes(d)} onClick={() => setV({ ...v, dias: v.dias.includes(d) ? v.dias.filter((x) => x !== d) : [...v.dias, d] })}>{SEMANA_CURTA[d]}</button>
