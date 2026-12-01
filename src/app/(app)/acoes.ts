@@ -1834,16 +1834,16 @@ export async function salvarAreaEstudo(id: string, d: { name: string; daily_less
   return { ok: true };
 }
 
-export async function criarProjetoEstudo(areaId: string, nome: string): Promise<{ ok: boolean; erro?: string }> {
+export async function criarProjetoEstudo(areaId: string, nome: string): Promise<{ ok: boolean; erro?: string; id?: string }> {
   const name = nomeOk(nome);
   if (!ehId(areaId) || !name) return { ok: false, erro: "Dê um nome ao curso." };
   const supabase = await createClient();
   const { data: irmaos } = await supabase.from("study_projects").select("position").eq("area_id", areaId);
   const position = Math.max(-1, ...(irmaos ?? []).map((x) => x.position)) + 1;
-  const { error } = await supabase.from("study_projects").insert({ area_id: areaId, name, position, color: CORES_PROJETO[position % CORES_PROJETO.length] });
-  if (error) return { ok: false, erro: "Não foi possível criar." };
+  const { data, error } = await supabase.from("study_projects").insert({ area_id: areaId, name, position, color: CORES_PROJETO[position % CORES_PROJETO.length] }).select("id").single();
+  if (error || !data) return { ok: false, erro: "Não foi possível criar." };
   atualizar();
-  return { ok: true };
+  return { ok: true, id: data.id };
 }
 
 export async function salvarProjetoEstudo(id: string, d: { name: string; area_id: string; archived: boolean; target_on?: string | null }): Promise<{ ok: boolean; erro?: string }> {

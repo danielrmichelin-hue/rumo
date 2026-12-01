@@ -25,13 +25,13 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const pct = r.total ? Math.round((r.feitas / r.total) * 100) : 0;
   return (
     <div className="page">
-      <Link href="/estudos" className="back"><ChevronLeft size={16} aria-hidden />Estudos</Link>
+      <Link href={`/estudos?c=${r.p.id}`} className="back"><ChevronLeft size={16} aria-hidden />{r.p.name}</Link>
       <div className="page__head">
         <div>
           <h1 className="page__t">{r.d.name}</h1>
           <p className="page__sub"><i className="dot" style={{ background: r.p.color }} />{r.p.name} · {doArea.area.name}</p>
         </div>
-        <div className="page__actions"><EditarDisciplina disciplina={r.d} total={r.total} projetos={projetos.filter((p) => p.area_id === doArea.area.id || p.id === r.p.id)} voltar="/estudos" /></div>
+        <div className="page__actions"><EditarDisciplina disciplina={r.d} total={r.total} projetos={projetos.filter((p) => p.area_id === doArea.area.id || p.id === r.p.id)} voltar={`/estudos?c=${r.p.id}`} /></div>
       </div>
 
       <div className="nums">

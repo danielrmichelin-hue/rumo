@@ -122,8 +122,11 @@ Toda a comunicação, a interface e os textos são em **português do Brasil**.
   (`study_areas`, `study_projects`, `study_disciplines`, `study_lessons`). As disciplinas da área andam em paralelo: a cada dia de
   estudo, as N primeiras da fila (ordem dos projetos e das disciplinas, setas ↑↓) com aula dão uma aula cada; quando uma acaba, a
   próxima entra. Roadmap recalculado de hoje com o que falta (`roadmapDaArea`, `aulasDeHoje` em `src/lib/trilhas.ts`; dados em
-  `estudos/dados.ts`; gráfico em `src/components/RoadmapEstudos.tsx`). Página `/estudos` (painel, aulas de hoje, por área: roadmap e
-  projetos), `/estudos/d/[id]` (aulas: marcar, título, anotação, data, minutos). No Hoje, as aulas do dia (`AulaDoDia` em `src/components/Trilhas.tsx`):
+  `estudos/dados.ts`; gráfico em `src/components/RoadmapEstudos.tsx`). Página `/estudos` **em abas** (pedido do Daniel, 01/12/2026):
+  Painel (números, aulas de hoje, um cartão por curso, constância, áreas com roadmap e aulas por dia) e uma aba por curso (`?c=<id>`,
+  pausados no fim; o "+" cria curso e abre a aba dele): números do curso, aulas de hoje do curso, módulos (em andamento / na fila /
+  concluído, setas da ordem, + Módulo) e roadmap do curso. `/estudos/d/[id]` é o módulo (aulas: marcar, título, anotação, data,
+  minutos) e volta para a aba do curso. No Hoje, as aulas do dia (`AulaDoDia` em `src/components/Trilhas.tsx`):
   "Começar" põe a aula no **relógio do canto** (`RelogioDoCanto` em `src/components/Relogio.tsx`, montado na casca, em todas as telas;
   estado no navegador em `src/lib/relogio.ts`): anel grande, livre ou pomodoro "25/5" (25 de foco + 5 de pausa, som/vibração/notificação
   com a tela aberta), pausar, zerar, minimizar numa pílula, tirar do canto (o tempo fica na aula) e "Concluí" (grava só os minutos de foco);

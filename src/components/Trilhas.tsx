@@ -3,6 +3,7 @@
 // Estudos: o relógio da aula, os formulários (área, curso, módulo) e a lista de aulas de um módulo.
 // No banco: curso = study_projects, módulo = study_disciplines.
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { ArrowDown, ArrowUp, Bell, BellOff, Check, Pause, Pencil, Play, Plus, RotateCcw, Timer, Trash2 } from "lucide-react";
 import {
@@ -113,15 +114,31 @@ export function NovaArea() {
   );
 }
 
-export function NovoProjeto({ areaId }: { areaId: string }) {
-  const [nome, setNome] = useState("");
+/** O "+" das abas: cria o curso (nome e área) e abre a aba dele */
+export function NovoCurso({ areas }: { areas: Area[] }) {
+  const [aberto, setAberto] = useState(false);
+  const [v, setV] = useState({ nome: "", area: areas[0]?.id ?? "" });
+  const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
-  const avisar = useAvisar();
+  const router = useRouter();
   return (
-    <form className="trilha-novo" onSubmit={(e) => { e.preventDefault(); iniciar(async () => { const r = await criarProjetoEstudo(areaId, nome); if (!r.ok) return avisar({ texto: r.erro ?? "Erro." }); setNome(""); }); }}>
-      <input className="input" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Novo curso (ex.: Marketing, História)" maxLength={80} aria-label="Novo curso" />
-      <button className="btn btn--line btn--sm" type="submit" disabled={pendente || !nome.trim()}><Plus aria-hidden />Curso</button>
-    </form>
+    <>
+      <button type="button" className="tabs__mais" aria-label="Novo curso" title="Novo curso" onClick={() => setAberto(true)}><Plus aria-hidden /></button>
+      {aberto && (
+        <Painel titulo="Novo curso" fechar={() => setAberto(false)}>
+          <form className="detail" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); iniciar(async () => {
+            const r = await criarProjetoEstudo(v.area, v.nome);
+            if (!r.ok || !r.id) return setErro(r.erro ?? "Erro.");
+            setAberto(false); setV({ nome: "", area: v.area }); router.push(`/estudos?c=${r.id}`);
+          }); }}>
+            <label className="field">Nome<input className="input" value={v.nome} onChange={(e) => setV({ ...v, nome: e.target.value })} placeholder="Ex.: Marketing, História" maxLength={80} autoFocus /></label>
+            <label className="field">Área<select className="input" value={v.area} onChange={(e) => setV({ ...v, area: e.target.value })}>{areas.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.daily_lessons} {a.daily_lessons === 1 ? "aula" : "aulas"} por dia</option>)}</select></label>
+            {erro && <p className="note note--err" role="alert">{erro}</p>}
+            <div className="detail__foot"><button className="btn" type="submit" disabled={pendente || !v.nome.trim() || !v.area} style={{ marginLeft: "auto" }}>{pendente ? "Criando…" : "Criar curso"}</button></div>
+          </form>
+        </Painel>
+      )}
+    </>
   );
 }
 
@@ -156,7 +173,7 @@ export function EditarProjeto({ projeto, areas }: { projeto: ProjetoEstudo; area
   const [pendente, iniciar] = useTransition();
   return (
     <>
-      <button type="button" className="icon-btn" aria-label={`Ajustar ${projeto.name}`} onClick={() => setAberto(true)}><Pencil size={14} /></button>
+      <button type="button" className="btn btn--line btn--sm" aria-label={`Ajustar ${projeto.name}`} onClick={() => setAberto(true)}><Pencil aria-hidden />Ajustar</button>
       {aberto && (
         <Painel titulo={projeto.name} fechar={() => setAberto(false)}>
           <form className="detail" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); iniciar(async () => { const r = await salvarProjetoEstudo(projeto.id, v); if (!r.ok) return setErro(r.erro ?? "Erro."); setAberto(false); }); }}>
@@ -166,7 +183,7 @@ export function EditarProjeto({ projeto, areas }: { projeto: ProjetoEstudo; area
             <label className="check-line"><input type="checkbox" checked={v.archived} onChange={(e) => setV({ ...v, archived: e.target.checked })} />Pausado (sai da fila e do roadmap)</label>
             {erro && <p className="note note--err" role="alert">{erro}</p>}
             <div className="detail__foot">
-              <button className="btn btn--ghost btn--sm" type="button" onClick={() => { if (confirm(`Apagar o curso "${projeto.name}" com todos os módulos e aulas?`)) iniciar(async () => { await apagarProjetoEstudo(projeto.id); setAberto(false); }); }}><Trash2 aria-hidden />Apagar</button>
+              <button className="btn btn--ghost btn--sm" type="button" onClick={() => { if (confirm(`Apagar o curso "${projeto.name}" com todos os módulos e aulas?`)) iniciar(async () => { await apagarProjetoEstudo(projeto.id); setAberto(false); location.assign("/estudos"); }); }}><Trash2 aria-hidden />Apagar</button>
               <button className="btn" type="submit" disabled={pendente} style={{ marginLeft: "auto" }}>{pendente ? "Guardando…" : "Guardar"}</button>
             </div>
           </form>
