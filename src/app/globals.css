@@ -1986,3 +1986,42 @@ html[data-relogio="aberto"] .page { padding-bottom: 420px; }
 .agora__roadmap summary::after { content: " ↓"; }
 .agora__roadmap[open] summary::after { content: " ↑"; }
 .agora__roadmap[open] .gantt__rolo { margin-top: 10px; }
+
+/* ---------- Estudos: ordem da fila e relógio separado ---------- */
+.agora__botoes { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.ordem { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ordem li { display: grid; grid-template-columns: 26px auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; padding: 8px 6px 8px 10px; border-radius: 14px; background: var(--sunk); }
+.ordem li > i { width: 10px; height: 10px; border-radius: 4px; }
+.ordem__n { font-size: 13px; font-weight: 650; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.ordem__t { display: grid; min-width: 0; }
+.ordem__t b { font-size: 14.5px; font-weight: 550; line-height: 1.3; }
+.ordem__t small { font-size: 12px; color: var(--text-2); }
+.ordem .icon-btn { width: 32px; height: 32px; }
+.relogio-botao { position: fixed; right: 24px; bottom: 24px; z-index: 40; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: var(--stage); color: #fff; box-shadow: 0 16px 34px -14px rgba(24, 14, 50, .75), inset 0 0 0 1px rgba(255, 255, 255, .12); transition: transform var(--dur-fast); }
+.relogio-botao:hover { transform: translateY(-2px); }
+.relogio-botao svg { width: 22px; height: 22px; }
+.relogio__tempos { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.relogio__tempos button, .relogio__tempos label { display: inline-flex; align-items: center; gap: 2px; height: 30px; padding: 0 10px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .1); color: rgba(246, 243, 255, .8); font: 600 12px/1 var(--font); font-variant-numeric: tabular-nums; }
+.relogio__tempos button[aria-pressed="true"], .relogio__tempos label.is-on { background: #fff; color: var(--deep); }
+.relogio__tempos input { width: 34px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: center; outline: none; }
+.relogio__tempos input::placeholder { color: rgba(246, 243, 255, .55); }
+.relogio__disc { display: grid; gap: 4px; width: 100%; margin-top: 10px; text-align: left; }
+.relogio__disc span { font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(246, 243, 255, .6); }
+.relogio__disc select { width: 100%; min-width: 0; height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .1); color: #fff; font: 500 14px/1 var(--font); text-overflow: ellipsis; }
+.relogio__disc select option, .relogio__disc select optgroup { color: #1F1F1F; }
+.relogio__aula { font-size: 12.5px; color: rgba(246, 243, 255, .65); }
+.relogio--mini .relogio__abrir small { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 860px) {
+  .relogio-botao { right: 14px; bottom: calc(88px + env(safe-area-inset-bottom)); width: 48px; height: 48px; }
+  .relogio__tempos { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+  .relogio__tempos > * { flex: none; }
+  .relogio .relogio__corpo { grid-template-columns: 92px minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; gap: 8px 12px; }
+  .relogio .relogio__info { display: contents; }
+  .relogio:not(.relogio--mini) .relogio__anel { grid-column: 1; grid-row: 1 / span 2; width: 92px; }
+  .relogio .relogio__tempos { grid-column: 2; grid-row: 1; }
+  .relogio .relogio__acoes { grid-column: 2; grid-row: 2; margin-top: 0; }
+  .relogio .relogio__disc { grid-column: 1 / -1; margin-top: 2px; }
+  .relogio .relogio__aula { grid-column: 1 / -1; margin-top: -4px; }
+  .relogio:not(.relogio--mini) .relogio__tempo { font-size: 22px; }
+  .relogio:not(.relogio--mini) .relogio__anel small { font-size: 10.5px; }
+}

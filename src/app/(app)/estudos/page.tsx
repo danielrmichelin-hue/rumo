@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ehId, hojeISO, SEMANA_CURTA } from "@/lib/datas";
 import { constancia, metaDoProjeto, nomeDaAula, type ProjetoEstudo } from "@/lib/trilhas";
 import { createClient } from "@/lib/supabase/server";
-import { AulaDoDia, CriarAreas, EditarArea, EditarProjeto, LembreteEstudo, MoverFila, NovaArea, NovaDisciplina, NovoCurso, RolarAbaAtual } from "@/components/Trilhas";
+import { AulaDoDia, CriarAreas, EditarArea, EditarProjeto, LembreteEstudo, MoverFila, NovaArea, NovaDisciplina, NovoCurso, OrdemDaFila, RolarAbaAtual } from "@/components/Trilhas";
 import { RoadmapEstudos } from "@/components/RoadmapEstudos";
 import { carregarEstudos } from "./dados";
 
@@ -195,6 +195,12 @@ function AgoraESeguir({ x, cursos, hoje }: { x: Dados["porArea"][number]; cursos
   const seguir = abertos.filter((r) => !agora.includes(r));
   const proximos = seguir.slice(0, 3);
   const resto = seguir.length - proximos.length;
+  const cursosDaArea = cursos.filter((p) => p.area_id === area.id).sort((a, b) => a.position - b.position);
+  const resumo = (id: string) => {
+    const ls = roadmap.filter((r) => r.p.id === id);
+    const f = ls.map((r) => r.fim).filter((x): x is string => !!x).sort();
+    return `${plural(ls.length, "módulo", "módulos")} · ${ls.reduce((t, r) => t + r.total, 0)} aulas${f.length ? ` · termina ${dm(f[f.length - 1])}` : ""}`;
+  };
   return (
     <section className="bloco agora">
       <header className="agora__cab">
@@ -203,7 +209,10 @@ function AgoraESeguir({ x, cursos, hoje }: { x: Dados["porArea"][number]; cursos
           <small>{area.daily_lessons} {area.daily_lessons === 1 ? "aula" : "aulas"} por dia{area.daily_lessons > 1 ? `, ${juntos(area)}` : ""}, {dias(area.weekdays)} · {plural(nCursos, "curso", "cursos")} · {fe}/{tot} aulas</small>
           {ritmo && <span className={`ritmo ritmo--${ritmo.diferenca < 0 ? "atras" : ritmo.diferenca > 0 ? "frente" : "em-dia"}`}>{ritmo.diferenca < 0 ? `${-ritmo.diferenca} ${ritmo.diferenca === -1 ? "aula atrasada" : "aulas atrasadas"}` : ritmo.diferenca > 0 ? `${ritmo.diferenca} ${ritmo.diferenca === 1 ? "aula adiantada" : "aulas adiantadas"}` : "No ritmo"}<small> · desde {dm(ritmo.desde)}: {ritmo.feitas} de {ritmo.esperado} até ontem</small></span>}
         </div>
-        <EditarArea area={area} />
+        <span className="agora__botoes">
+          {cursosDaArea.length > 1 && <OrdemDaFila titulo={`Ordem dos cursos · ${area.name}`} tabela="study_projects" paiId={area.id} itens={cursosDaArea.map((p) => ({ id: p.id, nome: p.name, cor: p.color, detalhe: p.archived ? "Pausado" : resumo(p.id) }))} />}
+          <EditarArea area={area} />
+        </span>
       </header>
 
       {agora.length ? (
@@ -286,7 +295,7 @@ function AbaCurso({ d, p, hoje }: { d: Dados; p: ProjetoEstudo; hoje: string }) 
       )}
 
       <section className="bloco">
-        <h2 className="sec__h">Módulos<em>{r.mods.length}</em></h2>
+        <h2 className="sec__h">Módulos<em>{r.mods.length}</em>{r.mods.length > 1 && <span className="sec__act"><OrdemDaFila titulo={`Ordem dos módulos · ${p.name}`} tabela="study_disciplines" paiId={p.id} itens={r.mods.map((m) => { const a = d.aulasDe(m.id); return { id: m.id, nome: m.name, cor: p.color, detalhe: `${a.filter((x) => x.done_on).length}/${a.length} aulas` }; })} /></span>}</h2>
         {r.mods.length ? (
           <ul className="modulos">
             {r.mods.map((m, k) => {

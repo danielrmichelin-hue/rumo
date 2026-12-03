@@ -1877,6 +1877,44 @@ export async function moverNaFila(tabela: "study_projects" | "study_disciplines"
   atualizar();
 }
 
+/** A ordem da fila escolhida de uma vez (cursos de uma área ou módulos de um curso) */
+export async function ordenarEstudo(tabela: "study_projects" | "study_disciplines", paiId: string, ids: string[]): Promise<{ ok: boolean; erro?: string }> {
+  if (!ehId(paiId) || !ids.length || ids.some((x) => !ehId(x))) return { ok: false, erro: "Ordem inválida." };
+  const supabase = await createClient();
+  const pai = tabela === "study_projects" ? "area_id" : "project_id";
+  const { data: irmaos } = await supabase.from(tabela).select("id").eq(pai, paiId);
+  const atuais = new Set((irmaos ?? []).map((x) => x.id));
+  if (ids.length !== atuais.size || ids.some((x) => !atuais.has(x))) return { ok: false, erro: "A lista mudou. Abra de novo." };
+  for (const [k, id] of ids.entries()) {
+    const { error } = await supabase.from(tabela).update({ position: k }).eq("id", id);
+    if (error) return { ok: false, erro: "Não foi possível guardar a ordem." };
+  }
+  atualizar();
+  return { ok: true };
+}
+
+export type OpcaoRelogio = { modulo: string; nome: string; curso: string; cor: string; aula: string; numero: number };
+/** Para o relógio: as aulas de hoje que faltam e, por curso, a próxima aula de cada módulo que ainda tem aula */
+export async function opcoesDoRelogio(): Promise<{ hoje: OpcaoRelogio[]; cursos: { nome: string; area: string; modulos: (OpcaoRelogio & { faltam: number })[] }[] }> {
+  const { carregarEstudos } = await import("./estudos/dados");
+  const d = await carregarEstudos(hojeISO());
+  const hoje = d.porArea.flatMap((x) => x.hoje).filter((x) => !x.feita)
+    .filter((x, i, l) => l.findIndex((y) => y.d.id === x.d.id) === i) // uma vez por disciplina: a próxima aula dela
+    .map(({ d: m, p, aula }) => ({ modulo: m.id, nome: m.name, curso: p.name, cor: p.color, aula: aula.id, numero: aula.number }));
+  const cursos = d.porArea.flatMap(({ area, fila }) => {
+    const porCurso = new Map<string, { nome: string; area: string; modulos: (OpcaoRelogio & { faltam: number })[] }>();
+    for (const { d: m, p } of fila) {
+      const faltam = d.aulasDe(m.id).filter((a) => !a.done_on).sort((a, b) => a.number - b.number);
+      if (!faltam.length) continue;
+      const c = porCurso.get(p.id) ?? { nome: p.name, area: area.name, modulos: [] };
+      c.modulos.push({ modulo: m.id, nome: m.name, curso: p.name, cor: p.color, aula: faltam[0].id, numero: faltam[0].number, faltam: faltam.length });
+      porCurso.set(p.id, c);
+    }
+    return [...porCurso.values()];
+  });
+  return { hoje, cursos };
+}
+
 export async function criarDisciplina(projetoId: string, nome: string, aulas: number): Promise<{ ok: boolean; erro?: string }> {
   const name = nomeOk(nome);
   if (!ehId(projetoId) || !name) return { ok: false, erro: "Dê um nome ao módulo." };

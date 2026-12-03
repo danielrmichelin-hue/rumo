@@ -5,10 +5,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { ArrowDown, ArrowUp, Bell, BellOff, Check, Pause, Pencil, Play, Plus, RotateCcw, Timer, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, BellOff, Check, ChevronsUp, ListOrdered, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import {
   apagarAreaEstudo, apagarAula, apagarDisciplina, apagarProjetoEstudo, concluirAula, criarAreaEstudo, criarAreasEstudo, criarDisciplina, criarProjetoEstudo, desfazerAula,
-  moverNaFila, salvarAreaEstudo, salvarAula, salvarDisciplina, salvarLembreteEstudo, salvarProjetoEstudo,
+  moverNaFila, ordenarEstudo, salvarAreaEstudo, salvarAula, salvarDisciplina, salvarLembreteEstudo, salvarProjetoEstudo,
 } from "@/app/(app)/acoes";
 import { hojeISO, numeroBR, SEMANA_CURTA } from "@/lib/datas";
 import * as R from "@/lib/relogio";
@@ -16,17 +16,16 @@ import type { Area, Aula, Disciplina, ProjetoEstudo } from "@/lib/trilhas";
 import { useAvisar } from "./Avisos";
 import { Painel } from "./Comuns";
 
-// ---------- a aula do dia (o relógio fica no canto da tela: RelogioDoCanto em Relogio.tsx) ----------
+// ---------- a aula do dia (o relógio é separado: RelogioDoCanto em Relogio.tsx) ----------
 
-/** Uma aula do dia: "Começar" põe a aula no relógio do canto; "Concluí" grava os minutos (no pomodoro, só o foco) */
+/** Uma aula do dia: "Concluí" registra; se ela estiver escolhida no relógio, leva os minutos dele */
 export function AulaDoDia({ aula, titulo, projeto, cor, feita }: { aula: Aula; titulo: string; projeto: string; cor: string; feita: boolean }) {
-  const f = R.useRelogio();
-  const noCanto = f.ativo?.id === aula.id;
-  const e: R.Estado = f.pronto ? R.lerEstado(aula.id) : { acumulado: 0, desde: null };
-  R.useTique(!!e.desde);
+  const r = R.useRelogio();
+  const noRelogio = r.pronto && r.alvo?.aula === aula.id;
+  R.useTique(noRelogio && !!r.desde);
   const [pendente, iniciar] = useTransition();
   const avisar = useAvisar();
-  const ms = R.passado(e);
+  const ms = noRelogio ? R.passado(r) : 0;
 
   if (feita) {
     return (
@@ -38,24 +37,15 @@ export function AulaDoDia({ aula, titulo, projeto, cor, feita }: { aula: Aula; t
     );
   }
   return (
-    <li className={`aula-dia${noCanto ? " is-rodando" : ""}`}>
-      <span className="aula-dia__anel" style={{ "--p": Math.min(1, ms / (60 * R.MIN)), "--c": cor } as React.CSSProperties} aria-hidden />
-      <div className="aula-dia__t"><Link href={`/estudos/d/${aula.discipline_id}`}><b>{titulo}</b></Link><small>{projeto}{noCanto ? (e.desde ? " · no relógio" : " · pausada no relógio") : ""}</small></div>
-      <span className="aula-dia__tempo" aria-live="off">{ms > 0 ? R.formatar(ms) : ""}</span>
+    <li className={`aula-dia${noRelogio ? " is-rodando" : ""}`}>
+      <span className="aula-dia__anel" style={{ "--p": 0, "--c": cor } as React.CSSProperties} aria-hidden />
+      <div className="aula-dia__t"><Link href={`/estudos/d/${aula.discipline_id}`}><b>{titulo}</b></Link><small>{projeto}{noRelogio ? ` · no relógio${ms ? ` (${R.formatar(ms)})` : ""}` : ""}</small></div>
       <span className="aula-dia__acoes">
-        {!noCanto && ms > 0 && <button type="button" className="icon-btn" aria-label="Zerar o relógio" title="Zerar" onClick={() => { if (confirm("Zerar o relógio desta aula?")) R.zerar(aula.id); }}><RotateCcw size={15} /></button>}
-        {noCanto
-          ? f.mini
-            ? <button type="button" className="btn btn--line btn--sm" onClick={() => R.minimizar(false)}><Timer aria-hidden />Ver relógio</button>
-            : e.desde
-              ? <button type="button" className="icon-btn" aria-label="Pausar" onClick={() => R.pausar(aula.id)}><Pause size={16} /></button>
-              : <button type="button" className="icon-btn" aria-label="Continuar" onClick={() => R.continuar(aula.id)}><Play size={16} /></button>
-          : <button type="button" className="btn btn--line btn--sm" onClick={() => R.comecar({ id: aula.id, titulo, projeto, cor, disciplina: aula.discipline_id })}><Play aria-hidden />{ms > 0 ? "Continuar" : "Começar"}</button>}
         <button type="button" className="btn btn--sm" disabled={pendente} onClick={() => iniciar(async () => {
-          const minutos = R.minutosDeFoco(ms, f.pomodoro);
-          const r = await concluirAula(aula.id, minutos);
-          if (!r.ok) return avisar({ texto: "Não foi possível registrar." });
-          R.concluida(aula.id);
+          const minutos = noRelogio ? R.minutosDeFoco(r) : null;
+          const res = await concluirAula(aula.id, minutos);
+          if (!res.ok) return avisar({ texto: "Não foi possível registrar." });
+          if (noRelogio) R.concluida();
           avisar({ texto: `${titulo} concluída${minutos ? ` em ${minutos} min` : ""}.`, acao: { rotulo: "Desfazer", fazer: () => iniciar(() => desfazerAula(aula.id)) } });
         })}><Check aria-hidden />Concluí</button>
       </span>
@@ -239,7 +229,7 @@ export function LinhaAula({ aula, proxima }: { aula: Aula; proxima: boolean }) {
   return (
     <li className={`aula${aula.done_on ? " is-feita" : ""}${proxima ? " is-proxima" : ""}`}>
       <button type="button" role="checkbox" aria-checked={!!aula.done_on} aria-label={`Aula ${aula.number}${aula.done_on ? ", feita" : ""}`} className="check" disabled={pendente}
-        onClick={() => iniciar(async () => { if (aula.done_on) await desfazerAula(aula.id); else { await concluirAula(aula.id, null); R.concluida(aula.id); } })}>
+        onClick={() => iniciar(async () => { if (aula.done_on) await desfazerAula(aula.id); else { await concluirAula(aula.id, null); if (R.ler().alvo?.aula === aula.id) R.concluida(); } })}>
         {aula.done_on && <Check aria-hidden />}
       </button>
       <button type="button" className="aula__t" onClick={() => setAberto(true)}>
@@ -294,4 +284,42 @@ export function RolarAbaAtual({ chave }: { chave: string }) {
     document.querySelector(".tabs--cursos [aria-current='page']")?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [chave]);
   return null;
+}
+
+/** Escolher a ordem da fila de uma vez: cursos de uma área ou módulos de um curso */
+export function OrdemDaFila({ titulo, tabela, paiId, itens }: { titulo: string; tabela: "study_projects" | "study_disciplines"; paiId: string; itens: { id: string; nome: string; cor?: string; detalhe?: string }[] }) {
+  const [aberto, setAberto] = useState(false);
+  const [lista, setLista] = useState(itens);
+  const [erro, setErro] = useState<string | null>(null);
+  const [pendente, iniciar] = useTransition();
+  const mover = (i: number, j: number) => { if (j < 0 || j >= lista.length) return; const l = [...lista]; const [x] = l.splice(i, 1); l.splice(j, 0, x); setLista(l); };
+  return (
+    <>
+      <button type="button" className="btn btn--line btn--sm" onClick={() => { setLista(itens); setErro(null); setAberto(true); }}><ListOrdered aria-hidden />Ordem</button>
+      {aberto && (
+        <Painel titulo={titulo} fechar={() => setAberto(false)}>
+          <ol className="ordem">
+            {lista.map((x, i) => (
+              <li key={x.id}>
+                <span className="ordem__n">{i + 1}</span>
+                {x.cor && <i style={{ background: x.cor }} aria-hidden />}
+                <span className="ordem__t"><b>{x.nome}</b>{x.detalhe && <small>{x.detalhe}</small>}</span>
+                <button type="button" className="icon-btn" aria-label={`Primeiro: ${x.nome}`} title="Primeiro da fila" disabled={i === 0} onClick={() => mover(i, 0)}><ChevronsUp size={16} /></button>
+                <button type="button" className="icon-btn" aria-label={`Subir ${x.nome}`} disabled={i === 0} onClick={() => mover(i, i - 1)}><ArrowUp size={15} /></button>
+                <button type="button" className="icon-btn" aria-label={`Descer ${x.nome}`} disabled={i === lista.length - 1} onClick={() => mover(i, i + 1)}><ArrowDown size={15} /></button>
+              </li>
+            ))}
+          </ol>
+          {erro && <p className="note note--err" role="alert">{erro}</p>}
+          <div className="detail__foot" style={{ marginTop: 14 }}>
+            <button className="btn" type="button" disabled={pendente} style={{ marginLeft: "auto" }} onClick={() => iniciar(async () => {
+              const res = await ordenarEstudo(tabela, paiId, lista.map((x) => x.id));
+              if (!res.ok) return setErro(res.erro ?? "Erro.");
+              setAberto(false);
+            })}>{pendente ? "Guardando…" : "Guardar a ordem"}</button>
+          </div>
+        </Painel>
+      )}
+    </>
+  );
 }

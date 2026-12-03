@@ -128,11 +128,15 @@ Toda a comunicação, a interface e os textos são em **português do Brasil**.
   Painel (números; **Agora e a seguir**, um cartão por área com o módulo de agora e os 3 próximos com a data, "+ N módulos · tudo termina em" e o roadmap completo recolhido em "Ver roadmap completo" — pedido do Daniel, 03/12/2026, com 63 módulos no Profissional o roadmap por módulo ficou longo demais; aulas de hoje, um cartão por curso, constância) e uma aba por curso (`?c=<id>`,
   agrupadas por área com o nome da área antes, pausados no fim do grupo; no computador a barra quebra linha, no celular desliza e rola até a aba aberta; o "+" cria curso e abre a aba dele): números do curso, aulas de hoje do curso, módulos (em andamento / na fila /
   concluído, setas da ordem, + Módulo) e roadmap do curso. `/estudos/d/[id]` é o módulo (aulas: marcar, título, anotação, data,
-  minutos) e volta para a aba do curso. No Hoje, as aulas do dia (`AulaDoDia` em `src/components/Trilhas.tsx`):
-  "Começar" põe a aula no **relógio do canto** (`RelogioDoCanto` em `src/components/Relogio.tsx`, montado na casca, em todas as telas;
-  estado no navegador em `src/lib/relogio.ts`): anel grande, livre ou pomodoro "25/5" (25 de foco + 5 de pausa, som/vibração/notificação
-  com a tela aberta), pausar, zerar, minimizar numa pílula, tirar do canto (o tempo fica na aula) e "Concluí" (grava só os minutos de foco);
-  uma aula por vez no canto (começar outra pausa a primeira); a página ganha espaço embaixo (`html[data-relogio]`). Em `/estudos` também: constância (mapa dos
+  minutos) e volta para a aba do curso. No Hoje, as aulas do dia (`AulaDoDia` em `src/components/Trilhas.tsx`) só com "Concluí".
+  O **relógio de estudo é separado das aulas** (pedido do Daniel, 03/12/2026): `RelogioDoCanto` em `src/components/Relogio.tsx`, montado
+  na casca, em todas as telas; estado único no navegador em `src/lib/relogio.ts` (`rumo:relogio:v2`). Guardado vira um botão redondo
+  (ou a pílula com o tempo, se houver tempo); aberto escolhe o tempo (25, 50, 1 h, outro, Livre ou 25/5 pomodoro; com tempo, conta
+  para trás e para sozinho no fim com aviso) e a disciplina (aulas de hoje e a próxima aula de cada módulo, `opcoesDoRelogio` em
+  `acoes.ts`); "Concluí" registra a próxima aula da disciplina com os minutos (no 25/5, só o foco) e já escolhe a seguinte. Se a aula
+  escolhida for concluída pela linha do Hoje, leva os minutos do relógio. A página ganha espaço embaixo (`html[data-relogio]`).
+  Ordem: botão "Ordem" no cartão da área (cursos) e na aba do curso (módulos), `OrdemDaFila` + `ordenarEstudo` (grava tudo de uma vez).
+  Em `/estudos` também: constância (mapa dos
   dias e horas por semana × plano, `constancia`), ritmo da área (aulas adiantadas/atrasadas até ontem, `ritmoDaArea`), meta de data do
   projeto (cabe? com quantas aulas por dia ou primeiro na fila, `metaDoProjeto`) e o horário do aviso das aulas (`LembreteEstudo`).
   As telas antigas (curso, ciclo, matérias) saíram e os endereços levam para `/estudos`; as tabelas antigas ficam no banco.
