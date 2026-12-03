@@ -122,6 +122,10 @@ function AbaPainel({ d, cursos, hoje }: { d: Dados; cursos: ProjetoEstudo[]; hoj
         <div><small>Termina tudo em</small><b className="nums__texto">{fimDeTudo ? dm(fimDeTudo) : "—"}</b><span>No ritmo das aulas por dia</span></div>
       </div>
 
+      <div className="agora-areas">
+        {porArea.map((x) => <AgoraESeguir key={x.area.id} x={x} cursos={cursos} hoje={hoje} />)}
+      </div>
+
       {deHoje.length > 0 && (
         <section className="bloco" style={{ marginBottom: 16 }}>
           <h2 className="sec__h">Aulas de hoje<em>{deHoje.filter((x) => !x.feita).length}</em></h2>
@@ -174,27 +178,73 @@ function AbaPainel({ d, cursos, hoje }: { d: Dados; cursos: ProjetoEstudo[]; hoj
         </div>
       )}
 
-      <h2 className="estudo-titulo">Áreas</h2>
-      {porArea.map(({ area, roadmap, ritmo }) => {
-        const tot = roadmap.reduce((t, r) => t + r.total, 0), fe = roadmap.reduce((t, r) => t + r.feitas, 0);
-        const fim = roadmap.map((r) => r.fim).filter((f): f is string => !!f).sort().pop();
-        const nCursos = cursos.filter((p) => p.area_id === area.id && !p.archived).length;
-        return (
-          <section key={area.id} className="bloco estudo-area-bloco">
-            <header className="estudo-area__cab">
-              <div>
-                <h3>{area.name}</h3>
-                <small>{area.daily_lessons} {area.daily_lessons === 1 ? "aula" : "aulas"} por dia{area.daily_lessons > 1 ? `, ${juntos(area)}` : ""}, {dias(area.weekdays)} · {plural(nCursos, "curso", "cursos")} · {fe}/{tot} aulas{fim ? ` · termina em ${dm(fim)}` : ""}</small>
-                {ritmo && <span className={`ritmo ritmo--${ritmo.diferenca < 0 ? "atras" : ritmo.diferenca > 0 ? "frente" : "em-dia"}`}>{ritmo.diferenca < 0 ? `${-ritmo.diferenca} ${ritmo.diferenca === -1 ? "aula atrasada" : "aulas atrasadas"}` : ritmo.diferenca > 0 ? `${ritmo.diferenca} ${ritmo.diferenca === 1 ? "aula adiantada" : "aulas adiantadas"}` : "No ritmo"}<small> · desde {dm(ritmo.desde)}: {ritmo.feitas} de {ritmo.esperado} até ontem</small></span>}
-              </div>
-              <EditarArea area={area} />
-            </header>
-            <RoadmapEstudos linhas={roadmap} hoje={hoje} />
-          </section>
-        );
-      })}
       <div className="estudo-nova-area"><NovaArea /></div>
     </>
+  );
+}
+
+/** Uma área no Painel: o módulo de agora e os próximos, com as datas; o roadmap completo fica recolhido */
+function AgoraESeguir({ x, cursos, hoje }: { x: Dados["porArea"][number]; cursos: ProjetoEstudo[]; hoje: string }) {
+  const { area, roadmap, ritmo } = x;
+  const tot = roadmap.reduce((t, r) => t + r.total, 0), fe = roadmap.reduce((t, r) => t + r.feitas, 0);
+  const fim = roadmap.map((r) => r.fim).filter((f): f is string => !!f).sort().pop();
+  const nCursos = cursos.filter((p) => p.area_id === area.id && !p.archived).length;
+  const abertos = roadmap.filter((r) => r.total > 0 && r.feitas < r.total && r.inicio).sort((a, b) => a.inicio!.localeCompare(b.inicio!));
+  const emCurso = abertos.filter((r) => r.inicio! <= hoje);
+  const agora = emCurso.length ? emCurso : abertos.slice(0, 1);
+  const seguir = abertos.filter((r) => !agora.includes(r));
+  const proximos = seguir.slice(0, 3);
+  const resto = seguir.length - proximos.length;
+  return (
+    <section className="bloco agora">
+      <header className="agora__cab">
+        <div>
+          <h2>{area.name}</h2>
+          <small>{area.daily_lessons} {area.daily_lessons === 1 ? "aula" : "aulas"} por dia{area.daily_lessons > 1 ? `, ${juntos(area)}` : ""}, {dias(area.weekdays)} · {plural(nCursos, "curso", "cursos")} · {fe}/{tot} aulas</small>
+          {ritmo && <span className={`ritmo ritmo--${ritmo.diferenca < 0 ? "atras" : ritmo.diferenca > 0 ? "frente" : "em-dia"}`}>{ritmo.diferenca < 0 ? `${-ritmo.diferenca} ${ritmo.diferenca === -1 ? "aula atrasada" : "aulas atrasadas"}` : ritmo.diferenca > 0 ? `${ritmo.diferenca} ${ritmo.diferenca === 1 ? "aula adiantada" : "aulas adiantadas"}` : "No ritmo"}<small> · desde {dm(ritmo.desde)}: {ritmo.feitas} de {ritmo.esperado} até ontem</small></span>}
+        </div>
+        <EditarArea area={area} />
+      </header>
+
+      {agora.length ? (
+        <>
+          <p className="agora__rot">{emCurso.length ? "Agora" : `Começa ${dm(agora[0].inicio!).slice(0, 5)}`}</p>
+          {agora.map((r) => (
+            <Link key={r.d.id} href={`/estudos/d/${r.d.id}`} className="agora__atual" style={{ "--c": r.p.color } as React.CSSProperties}>
+              <small><i aria-hidden />{r.p.name}</small>
+              <b>{r.d.name}</b>
+              <span className="agora__barra"><i style={{ width: `${pct(r.feitas, r.total)}%` }} /></span>
+              <span className="agora__info"><span>{r.feitas}/{r.total} aulas · faltam {r.total - r.feitas}</span>{r.fim && <span>termina {dm(r.fim).slice(0, 5)}</span>}</span>
+            </Link>
+          ))}
+          {proximos.length > 0 && (
+            <>
+              <p className="agora__rot">A seguir</p>
+              <ol className="agora__lista">
+                {proximos.map((r) => (
+                  <li key={r.d.id}>
+                    <Link href={`/estudos/d/${r.d.id}`}>
+                      <time>{dm(r.inicio!).slice(0, 5)}</time>
+                      <i style={{ background: r.p.color }} aria-hidden />
+                      <span><b>{r.d.name}</b><small>{r.p.name}</small></span>
+                      <em>{plural(r.total - r.feitas, "aula", "aulas")}</em>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+          <p className="agora__fim">{resto > 0 ? `+ ${plural(resto, "módulo", "módulos")} depois · ` : ""}{fim ? <>tudo termina em <b>{dm(fim)}</b></> : ""}</p>
+        </>
+      ) : <p className="bloco__vazio">{tot && fe >= tot ? "Tudo concluído nesta área." : "Nenhum módulo na fila."}</p>}
+
+      {roadmap.length > 0 && (
+        <details className="agora__roadmap">
+          <summary>Ver roadmap completo</summary>
+          <RoadmapEstudos linhas={roadmap} hoje={hoje} />
+        </details>
+      )}
+    </section>
   );
 }
 

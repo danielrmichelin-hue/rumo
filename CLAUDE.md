@@ -125,7 +125,7 @@ Toda a comunicação, a interface e os textos são em **português do Brasil**.
   setas ↑↓), uma de cada vez para quem deu menos aulas no dia; quando um acaba, mesmo no meio do dia, o próximo entra (`aulasDoDia`).
   Ajusta-se no lápis da área ("Um por vez" / "2 juntos"…). Roadmap recalculado de hoje com o que falta (`roadmapDaArea`, `aulasDeHoje` em `src/lib/trilhas.ts`; dados em
   `estudos/dados.ts`; gráfico em `src/components/RoadmapEstudos.tsx`). Página `/estudos` **em abas** (pedido do Daniel, 01/12/2026):
-  Painel (números, aulas de hoje, um cartão por curso, constância, áreas com roadmap e aulas por dia) e uma aba por curso (`?c=<id>`,
+  Painel (números; **Agora e a seguir**, um cartão por área com o módulo de agora e os 3 próximos com a data, "+ N módulos · tudo termina em" e o roadmap completo recolhido em "Ver roadmap completo" — pedido do Daniel, 03/12/2026, com 63 módulos no Profissional o roadmap por módulo ficou longo demais; aulas de hoje, um cartão por curso, constância) e uma aba por curso (`?c=<id>`,
   agrupadas por área com o nome da área antes, pausados no fim do grupo; no computador a barra quebra linha, no celular desliza e rola até a aba aberta; o "+" cria curso e abre a aba dele): números do curso, aulas de hoje do curso, módulos (em andamento / na fila /
   concluído, setas da ordem, + Módulo) e roadmap do curso. `/estudos/d/[id]` é o módulo (aulas: marcar, título, anotação, data,
   minutos) e volta para a aba do curso. No Hoje, as aulas do dia (`AulaDoDia` em `src/components/Trilhas.tsx`):
