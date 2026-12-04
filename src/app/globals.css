@@ -2025,3 +2025,30 @@ html[data-relogio="aberto"] .page { padding-bottom: 420px; }
   .relogio:not(.relogio--mini) .relogio__tempo { font-size: 22px; }
   .relogio:not(.relogio--mini) .relogio__anel small { font-size: 10.5px; }
 }
+
+/* ---------- Estudos: roadmap do curso numa linha só ---------- */
+.linha-curso { display: grid; gap: 6px; padding: 4px 6px 2px; }
+.linha-curso__pontas { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 12.5px; color: var(--text-2); }
+.linha-curso__pontas b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.linha-curso__faixa { position: relative; height: 42px; margin-top: 16px; padding: 0; border-radius: 12px; background: var(--sunk); container-type: inline-size; }
+.linha-curso__seg { position: absolute; top: 3px; bottom: 3px; min-width: 2px; display: grid; place-items: center; overflow: hidden; border-radius: 7px; box-shadow: 0 0 0 1px var(--surface); color: inherit; text-decoration: none; transition: transform var(--dur-fast), filter var(--dur-fast); }
+.linha-curso__seg:hover { z-index: 2; transform: scaleY(1.12); filter: brightness(1.05); }
+.linha-curso__seg span { position: relative; font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.linha-curso__seg.is-feito { background: var(--c); }
+.linha-curso__seg.is-feito span { color: #fff; }
+.linha-curso__seg.is-agora { background: linear-gradient(90deg, var(--c) var(--p), color-mix(in srgb, var(--c) 38%, var(--surface)) var(--p)); box-shadow: 0 0 0 2px var(--c), 0 6px 16px -6px var(--c); }
+.linha-curso__seg.is-agora span { color: var(--text); }
+.linha-curso__seg.is-fila { background: color-mix(in srgb, var(--c) 20%, var(--surface)); }
+.linha-curso__seg.is-fila span { color: var(--text-2); }
+.linha-curso__hoje { position: absolute; top: -5px; bottom: -5px; z-index: 3; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--text); pointer-events: none; }
+.linha-curso__hoje em { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 10px; font-style: normal; font-weight: 650; color: var(--text); white-space: nowrap; }
+.linha-curso__meses { position: relative; height: 16px; }
+.linha-curso__meses small { position: absolute; top: 0; padding-left: 4px; border-left: 1px solid var(--line); font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.linha-curso__leg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 4px 0 0; font-size: 12px; color: var(--text-3); }
+.linha-curso__leg span.is-feito, .linha-curso__leg span.is-agora, .linha-curso__leg span.is-fila { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
+.linha-curso__leg span.is-feito::before, .linha-curso__leg span.is-agora::before, .linha-curso__leg span.is-fila::before { content: ""; width: 14px; height: 9px; border-radius: 3px; }
+.linha-curso__leg span.is-feito::before { background: var(--c); }
+.linha-curso__leg span.is-agora::before { background: linear-gradient(90deg, var(--c) 50%, color-mix(in srgb, var(--c) 38%, var(--surface)) 50%); box-shadow: 0 0 0 1.5px var(--c); }
+.linha-curso__leg span.is-fila::before { background: color-mix(in srgb, var(--c) 20%, var(--surface)); }
+.linha-curso__meses { overflow: hidden; }
+@media (max-width: 860px) { .linha-curso__seg span.is-curto { display: none; } .linha-curso__pontas span:nth-child(2) { order: 3; width: 100%; } }

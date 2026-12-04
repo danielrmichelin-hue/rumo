@@ -5,7 +5,7 @@ import { ehId, hojeISO, SEMANA_CURTA } from "@/lib/datas";
 import { constancia, metaDoProjeto, nomeDaAula, type ProjetoEstudo } from "@/lib/trilhas";
 import { createClient } from "@/lib/supabase/server";
 import { AulaDoDia, CriarAreas, EditarArea, EditarProjeto, LembreteEstudo, MoverFila, NovaArea, NovaDisciplina, NovoCurso, OrdemDaFila, RolarAbaAtual } from "@/components/Trilhas";
-import { RoadmapEstudos } from "@/components/RoadmapEstudos";
+import { LinhaDoCurso, RoadmapEstudos } from "@/components/RoadmapEstudos";
 import { carregarEstudos } from "./dados";
 
 export const metadata = { title: "Estudos" };
@@ -282,7 +282,12 @@ function AbaCurso({ d, p, hoje }: { d: Dados; p: ProjetoEstudo; hoje: string }) 
         <div><small>Horas estudadas</small><b>{horas(r.minutos)}</b><span>Nas aulas com o relógio</span></div>
         <div><small>Termina em</small><b className="nums__texto">{p.archived ? "Pausado" : r.fim ? dm(r.fim) : "—"}</b><span>{r.meta ? `Meta: ${dm(r.meta.alvo)}` : "No ritmo das aulas por dia"}</span></div>
       </div>
-      <span className="curso-barra" style={{ "--c": p.color } as React.CSSProperties}><i style={{ width: `${pct(r.feitas, r.total)}%` }} /></span>
+      {!p.archived && r.linhas.length > 0 ? (
+        <section className="bloco" style={{ marginBottom: 16 }}>
+          <h2 className="sec__h">Roadmap<span className="sec__act">{r.area ? `${r.area.area.daily_lessons} ${r.area.area.daily_lessons === 1 ? "aula" : "aulas"} por dia${r.area.area.daily_lessons > 1 ? `, ${juntos(r.area.area)}` : ""}` : ""}</span></h2>
+          <LinhaDoCurso linhas={r.linhas} hoje={hoje} cor={p.color} />
+        </section>
+      ) : <span className="curso-barra" style={{ "--c": p.color } as React.CSSProperties}><i style={{ width: `${pct(r.feitas, r.total)}%` }} /></span>}
       {r.meta && !r.meta.cabe && <Meta meta={r.meta} area={r.area?.area.name ?? ""} />}
 
       {deHoje.length > 0 && (
@@ -320,12 +325,6 @@ function AbaCurso({ d, p, hoje }: { d: Dados; p: ProjetoEstudo; hoje: string }) 
         <div className="modulos__novo"><NovaDisciplina projetoId={p.id} /></div>
       </section>
 
-      {!p.archived && r.linhas.length > 0 && (
-        <section className="bloco" style={{ marginTop: 16 }}>
-          <h2 className="sec__h">Roadmap<span className="sec__act">{r.area ? `${r.area.area.daily_lessons} ${r.area.area.daily_lessons === 1 ? "aula" : "aulas"} por dia${r.area.area.daily_lessons > 1 ? `, ${juntos(r.area.area)}` : ""}` : ""}</span></h2>
-          <RoadmapEstudos linhas={r.linhas} hoje={hoje} />
-        </section>
-      )}
     </>
   );
 }
