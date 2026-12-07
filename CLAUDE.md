@@ -73,12 +73,14 @@ Toda a comunicação, a interface e os textos são em **português do Brasil**.
 
 ## Interface
 
-- Visual (22/11/2026): Inter (`public/fonts`, com `cv11`/`ss01`), Deep `#2B1E4B` e Purple `#6C4ED9`; lateral flutuante
-  com brilho, botões e abas em pílula, rótulos de seção em caixa alta, superfícies com `--ring` (borda fina + sombra),
-  e o "palco" (`--stage`, Deep com brilho) no topo do Hoje (`.palco`: saudação, linha do dia 6h–24h, números, próximo
-  passo em vidro) e de Finanças (`.fin-onde`). Campos preenchidos (`--fill`), caixa de seleção própria, chip escolhido em
-  `--inverse`, listas soltas viram cartão (`.list`; dentro de `.bloco`/`.card` não), menus com ícone em bloco, topo do celular em vidro. Tokens e tema claro/escuro em `src/app/globals.css` (o tema vem de
-  `data-theme`; Claro, Escuro ou Auto em `src/lib/tema.ts`).
+- Visual **claro e minimalista** (pedido do Daniel, 09/12/2026: "muito pesada e feita, quero algo clean"): Inter (`public/fonts`,
+  com `cv11`/`ss01`), fundo gelo (`--bg`), superfícies brancas só com borda fina (`--ring` = 1px de `--line`), quase sem sombra,
+  **sem brilhos, degradês nem vidro**, cantos de 10–16px, botões retos com cantos suaves; o roxo (`--accent`, Purple `#6C4ED9`) só nos
+  destaques (botão principal, item ativo, barras). Lateral clara, colada à esquerda com uma linha (logo oficial pelo `<Logo>`);
+  topo do Hoje (`.palco`) e de Finanças (`.fin-onde`) e o relógio (`.relogio`) em cartão branco, não mais em Deep. Chip escolhido em
+  `--inverse`, listas soltas viram cartão (`.list`; dentro de `.bloco`/`.card` não). Tokens e tema claro/escuro em `src/app/globals.css`
+  (o tema vem de `data-theme`; Claro, Escuro ou Auto em `src/lib/tema.ts`). Ao tirar uma tela, tire o CSS dela (o `globals.css` foi
+  limpo de ~300 regras mortas em 09/12/2026).
 - Logo: os SVGs em `public/brand`; não redesenhar.
 - Pode usar vermelho, contadores, mais de um destaque por tela: o que for mais claro para o Daniel.
 

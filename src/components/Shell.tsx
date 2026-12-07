@@ -104,7 +104,7 @@ export function Shell({ contexts, projetos, nome, email, inbox, hoje, atencao, m
       <div className="shell">
         <aside className="side" aria-label="Navegação">
           <Link href="/hoje" className="side__brand" aria-label="Rumo, ir para o Hoje">
-            <img src="/brand/rumo-logo-horizontal-light.svg" alt="Rumo" />
+            <Logo forma="horizontal" alt="Rumo" />
           </Link>
           <button type="button" className="side__capture" onClick={abrir} aria-keyshortcuts="C">
             <Plus aria-hidden />Capturar<kbd>C</kbd>

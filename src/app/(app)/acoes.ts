@@ -7,7 +7,6 @@ import { lerCaptura } from "@/lib/captura";
 import { diaDaSemana, ehId, hojeISO, instante, numeroBR, somarDias, somarDiasUteis } from "@/lib/datas";
 import { CAMPOS_ROTA, chegadaPorPrazo, normalizar, PREFIXO_PASSO, resumirRota, type TipoRota, TIPOS } from "@/lib/rotas";
 import { CORES_CONTEXTO, type Estado } from "@/lib/tipos";
-import { CORES_MATERIA, INTERVALOS, proximaRevisao, TIPOS_CURSO, type TipoCurso } from "@/lib/estudos";
 import { textoFrequencia } from "@/lib/rotinas";
 import { AJUSTE, CAMPOS_LANCAMENTO, limitesDoMes, mesDoDia, moeda, SALDO_INICIAL, naConta, normalizarLancamento, tipoNoBanco, TIPOS_INVESTIMENTO, valorParcela, dividir } from "@/lib/financas";
 import { CONFERIDO } from "@/lib/conferencia";
@@ -461,8 +460,8 @@ export async function buscar(termo: string): Promise<Achado[]> {
     supabase.from("events").select("id, title, starts_at, context_id").or(`title.ilike.${like},location.ilike.${like},note.ilike.${like}`).order("starts_at", { ascending: false }).limit(8),
     supabase.from("contexts").select("id, name, color"),
     supabase.from("routes").select("id, title, kind, context_id").or(`title.ilike.${like},note.ilike.${like}`).limit(8),
-    supabase.from("study_courses").select("id, title, kind, context_id").or(`title.ilike.${like},note.ilike.${like}`).limit(8),
-    supabase.from("study_subjects").select("id, title, course_id").ilike("title", like).limit(8),
+    supabase.from("study_projects").select("id, name, color").ilike("name", like).limit(8),
+    supabase.from("study_disciplines").select("id, name, project_id, study_projects(name, color)").ilike("name", like).limit(8),
     supabase.from("routines").select("id, title, days, times_per_week, month_day, at_time").or(`title.ilike.${like},note.ilike.${like}`).limit(8),
     supabase.from("notes").select("id, kind, title, context_id").or(`title.ilike.${like},body.ilike.${like},why.ilike.${like}`).order("created_at", { ascending: false }).limit(8),
     supabase.from("fin_entries").select(CAMPOS_LANCAMENTO).or(`description.ilike.${like},category.ilike.${like}`).order("happened_on", { ascending: false }).limit(12),
@@ -483,13 +482,10 @@ export async function buscar(termo: string): Promise<Achado[]> {
     const ctx = nomeCtx(x.context_id);
     achados.push({ tipo: "rota", id: x.id, titulo: x.title, detalhe: `Rota${ctx ? ` · ${ctx.name}` : ""}`, href: `/rotas/${x.id}`, cor: ctx?.color });
   }
-  for (const x of cs.data ?? []) {
-    const ctx = nomeCtx(x.context_id);
-    achados.push({ tipo: "curso", id: x.id, titulo: x.title, detalhe: `${TIPOS_CURSO[x.kind as TipoCurso] ?? "Curso"}${ctx ? ` · ${ctx.name}` : ""}`, href: `/estudos/${x.id}`, cor: ctx?.color });
-  }
+  for (const x of cs.data ?? []) achados.push({ tipo: "curso", id: x.id, titulo: x.name, detalhe: "Curso", href: `/estudos?c=${x.id}`, cor: x.color });
   for (const x of ms.data ?? []) {
-    const curso = (cs.data ?? []).find((k) => k.id === x.course_id);
-    achados.push({ tipo: "curso", id: x.id, titulo: x.title, detalhe: `Matéria${curso ? ` · ${curso.title}` : ""}`, href: `/estudos/${x.course_id}#${x.id}` });
+    const curso = x.study_projects as unknown as { name: string; color: string } | null;
+    achados.push({ tipo: "curso", id: x.id, titulo: x.name, detalhe: `Módulo${curso ? ` · ${curso.name}` : ""}`, href: `/estudos/d/${x.id}`, cor: curso?.color });
   }
   for (const x of rn.data ?? []) achados.push({ tipo: "rotina", id: x.id, titulo: x.title, detalhe: `Rotina · ${textoFrequencia(x)}${x.at_time ? ` · ${x.at_time.slice(0, 5)}` : ""}`, href: `/rotinas#${x.id}` });
   for (const x of (fin.data ?? []).map(normalizarLancamento)) {
@@ -674,361 +670,6 @@ export async function concluirMarco(id: string, feito: boolean) {
 
 export async function apagarMarco(id: string) {
   await apagarPorId("route_milestones", id);
-}
-
-// ---------- estudos (Book 6.2): ciclo de estudos ----------
-// Matérias com horas no ciclo e temas. As sessões são compromissos do Core (events com course_id):
-// aparecem no calendário, no Hoje e no Próximo passo; concluídas, contam no ciclo e na semana.
-
-export type DadosCurso = {
-  title: string;
-  kind: TipoCurso;
-  context_id: string | null;
-  weekly_minutes: number | null;
-  exam_date: string | null;
-  exam_label: string | null;
-  materias: { title: string; minutos: number | null }[];
-};
-
-const inteiro = (v: unknown, min = 0) => {
-  const n = Math.round(Number(v));
-  return Number.isFinite(n) && n >= min ? n : null;
-};
-const minutosValidos = (m: number | null | undefined) => (m && m >= 5 ? Math.min(6000, Math.round(m)) : null);
-
-export async function criarCurso(d: DadosCurso): Promise<{ ok: boolean; erro?: string; id?: string }> {
-  const title = d.title.trim().slice(0, 120);
-  if (!title) return { ok: false, erro: "Dê um nome ao estudo." };
-  if (!(d.kind in TIPOS_CURSO)) return { ok: false, erro: "Tipo desconhecido." };
-  if (d.exam_date && !DATA.test(d.exam_date)) return { ok: false, erro: "Data da prova inválida." };
-  const supabase = await createClient();
-  const { data: curso, error } = await supabase
-    .from("study_courses")
-    .insert({
-      title,
-      kind: d.kind,
-      context_id: d.context_id || null,
-      current_cycle: 1,
-      cycle_started_on: hojeISO(),
-      weekly_minutes: minutosValidos(d.weekly_minutes),
-      exam_date: d.exam_date || null,
-      exam_label: d.exam_label?.trim().slice(0, 60) || null,
-    })
-    .select("id")
-    .single();
-  if (error || !curso) return { ok: false, erro: "Não foi possível criar." };
-  const materias = d.materias.filter((m) => m.title.trim()).slice(0, 30);
-  if (materias.length) {
-    await supabase.from("study_subjects").insert(
-      materias.map((m, i) => ({ course_id: curso.id, title: m.title.trim().slice(0, 120), cycle_minutes: minutosValidos(m.minutos), position: i, color: CORES_MATERIA[i % CORES_MATERIA.length] })),
-    );
-  }
-  atualizar();
-  return { ok: true, id: curso.id };
-}
-
-export async function salvarCurso(_: EstadoForm, form: FormData): Promise<EstadoForm> {
-  const id = texto(form.get("id"));
-  const title = texto(form.get("title")).slice(0, 120);
-  if (!title) return { erro: "Dê um nome ao estudo." };
-  const exam = texto(form.get("exam_date"));
-  if (exam && !DATA.test(exam)) return { erro: "Data da prova inválida." };
-  const status = texto(form.get("status"));
-  const horasSemana = numeroBR(texto(form.get("weekly_hours")));
-  const total = inteiro(texto(form.get("total_lessons")) || null, 1);
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("study_courses")
-    .update({
-      title,
-      kind: texto(form.get("kind")) in TIPOS_CURSO ? texto(form.get("kind")) : "curso",
-      context_id: texto(form.get("context_id")) || null,
-      total_lessons: total,
-      done_lessons: Math.min(inteiro(texto(form.get("done_lessons")) || 0) ?? 0, total ?? Infinity),
-      weekly_minutes: horasSemana > 0 ? Math.round(horasSemana * 60) : null,
-      exam_date: exam || null,
-      exam_label: texto(form.get("exam_label")).slice(0, 60) || null,
-      status: ["ativo", "pausado", "concluido"].includes(status) ? status : "ativo",
-      note: texto(form.get("note")) || null,
-    })
-    .eq("id", id);
-  if (error) return { erro: "Não foi possível salvar." };
-  atualizar();
-  return { ok: true, em: Date.now() };
-}
-
-export async function apagarCurso(form: FormData) {
-  const id = texto(form.get("id"));
-  const supabase = await createClient();
-  await supabase.from("study_courses").delete().eq("id", id);
-  atualizar();
-  redirect("/estudos");
-}
-
-/** "Português 4h", "Redação 1h30", "Inglês 90 min" ou só "Português" (fica com 2h) */
-function lerMateria(texto: string): { title: string; minutos: number } {
-  const m = texto.trim().match(/^(.*?)[\s·,-]+(\d+(?:[.,]\d+)?)\s*h(?:\s*(\d{1,2}))?\s*$/i);
-  if (m) return { title: m[1].trim(), minutos: Math.round(numeroBR(m[2]) * 60) + Number(m[3] ?? 0) };
-  const min = texto.trim().match(/^(.*?)[\s·,-]+(\d+)\s*min\s*$/i);
-  if (min) return { title: min[1].trim(), minutos: Number(min[2]) };
-  return { title: texto.trim(), minutos: 120 };
-}
-
-export async function adicionarMateria(courseId: string, bruto: string): Promise<{ ok: boolean; erro?: string }> {
-  const { title, minutos } = lerMateria(bruto);
-  if (!title) return { ok: false, erro: "Dê um nome à matéria." };
-  const supabase = await createClient();
-  const { data: existentes } = await supabase.from("study_subjects").select("position").eq("course_id", courseId);
-  const n = existentes?.length ?? 0;
-  const pos = Math.max(-1, ...(existentes ?? []).map((x) => x.position)) + 1;
-  const { error } = await supabase.from("study_subjects").insert({ course_id: courseId, title: title.slice(0, 120), cycle_minutes: minutosValidos(minutos), position: pos, color: CORES_MATERIA[n % CORES_MATERIA.length] });
-  if (error) return { ok: false, erro: "Não foi possível adicionar." };
-  atualizar();
-  return { ok: true };
-}
-
-export async function salvarMateria(id: string, titulo: string, minutos: number | null): Promise<{ ok: boolean; erro?: string }> {
-  const title = titulo.trim().slice(0, 120);
-  if (!title) return { ok: false, erro: "Dê um nome à matéria." };
-  const supabase = await createClient();
-  const { error } = await supabase.from("study_subjects").update({ title, cycle_minutes: minutosValidos(minutos) }).eq("id", id);
-  if (error) return { ok: false, erro: "Não foi possível salvar." };
-  atualizar();
-  return { ok: true };
-}
-
-export async function apagarMateria(id: string) {
-  await apagarPorId("study_subjects", id);
-}
-
-/** Sobe ou desce a matéria na ordem do ciclo */
-export async function moverMateria(id: string, direcao: -1 | 1) {
-  const supabase = await createClient();
-  const { data: m } = await supabase.from("study_subjects").select("course_id").eq("id", id).single();
-  if (!m) return;
-  const { data: todas } = await supabase.from("study_subjects").select("id, position").eq("course_id", m.course_id).order("position");
-  const lista = todas ?? [];
-  const i = lista.findIndex((x) => x.id === id);
-  const j = i + direcao;
-  if (i < 0 || j < 0 || j >= lista.length) return;
-  [lista[i], lista[j]] = [lista[j], lista[i]];
-  await Promise.all(lista.map((x, k) => supabase.from("study_subjects").update({ position: k }).eq("id", x.id)));
-  atualizar();
-}
-
-/** Temas colados de uma vez (um por linha, como no edital); números e marcadores do começo da linha saem */
-export async function adicionarTemas(subjectId: string, bruto: string, moduleId: string | null = null): Promise<{ ok: boolean; erro?: string; n?: number }> {
-  const linhas = bruto
-    .split(/\n|;/)
-    .map((l) => l.replace(/^\s*(?:[-•*·]|\d+(?:\.\d+)*[.)]?)\s*/, "").trim())
-    .filter(Boolean)
-    .slice(0, 200);
-  if (!linhas.length) return { ok: false, erro: "Escreva ao menos um tema." };
-  const supabase = await createClient();
-  const { data: existentes } = await supabase.from("study_topics").select("position").eq("subject_id", subjectId);
-  const base = Math.max(-1, ...(existentes ?? []).map((x) => x.position)) + 1;
-  const { error } = await supabase.from("study_topics").insert(linhas.map((t, i) => ({ subject_id: subjectId, module_id: moduleId, title: t.slice(0, 200), position: base + i })));
-  if (error) return { ok: false, erro: "Não foi possível guardar os temas." };
-  atualizar();
-  return { ok: true, n: linhas.length };
-}
-
-/** Vista: agenda a 1ª revisão para amanhã. Desmarcar zera as revisões. */
-export async function marcarTema(id: string, feito: boolean) {
-  const supabase = await createClient();
-  await supabase.from("study_topics").update(feito ? { done_at: new Date().toISOString(), review_step: 0, next_review_on: proximaRevisao(0) } : { done_at: null, review_step: 0, next_review_on: null }).eq("id", id);
-  atualizar();
-}
-
-/** "Revisei": agenda a próxima (7 e depois 30 dias); depois da 3ª, acabou */
-export async function revisarTema(id: string): Promise<{ feitas: number; proxima: string | null } | null> {
-  const supabase = await createClient();
-  const { data: t } = await supabase.from("study_topics").select("review_step").eq("id", id).single();
-  if (!t) return null;
-  const feitas = Math.min(INTERVALOS.length, t.review_step + 1);
-  const proxima = proximaRevisao(feitas);
-  await supabase.from("study_topics").update({ review_step: feitas, next_review_on: proxima }).eq("id", id);
-  atualizar();
-  return { feitas, proxima };
-}
-
-export async function desfazerRevisao(id: string, passo: number, proxima: string | null) {
-  const supabase = await createClient();
-  await supabase.from("study_topics").update({ review_step: passo, next_review_on: proxima }).eq("id", id);
-  atualizar();
-}
-
-export async function criarModulo(subjectId: string, titulo: string): Promise<{ ok: boolean; erro?: string }> {
-  const title = titulo.trim().slice(0, 120);
-  if (!title) return { ok: false, erro: "Dê um nome ao módulo." };
-  const supabase = await createClient();
-  const { data: existentes } = await supabase.from("study_modules").select("position").eq("subject_id", subjectId);
-  const { error } = await supabase.from("study_modules").insert({ subject_id: subjectId, title, position: Math.max(-1, ...(existentes ?? []).map((x) => x.position)) + 1 });
-  if (error) return { ok: false, erro: "Não foi possível criar o módulo." };
-  atualizar();
-  return { ok: true };
-}
-
-export async function renomearModulo(id: string, titulo: string) {
-  const title = titulo.trim().slice(0, 120);
-  if (!title) return;
-  const supabase = await createClient();
-  await supabase.from("study_modules").update({ title }).eq("id", id);
-  atualizar();
-}
-
-/** As aulas do módulo continuam na matéria, sem módulo */
-export async function apagarModulo(id: string) {
-  await apagarPorId("study_modules", id);
-}
-
-/** Fim de um foco (pomodoro): o tempo estudado vira sessão concluída; pode dar a aula por vista */
-export async function registrarFoco(courseId: string, subjectId: string | null, topicId: string | null, minutos: number, vista: boolean): Promise<{ ok: boolean }> {
-  const min = Math.round(minutos);
-  if (min < 1) return { ok: false };
-  const supabase = await createClient();
-  const id = await inserirSessao(supabase, courseId, subjectId, topicId, new Date(Date.now() - min * 60000), Math.max(1, Math.min(600, min)), true);
-  if (!id) return { ok: false };
-  if (topicId && vista) await supabase.from("study_topics").update({ done_at: new Date().toISOString(), review_step: 0, next_review_on: proximaRevisao(0) }).eq("id", topicId);
-  atualizar();
-  return { ok: true };
-}
-
-export async function apagarTema(id: string) {
-  await apagarPorId("study_topics", id);
-}
-
-/** +1 ou −1 aula no curso (quando ele tem aulas contadas) e nas Rotas de estudos ligadas */
-export async function registrarAula(courseId: string, delta: 1 | -1 = 1): Promise<{ ok: boolean }> {
-  const supabase = await createClient();
-  const [{ data: curso }, { data: rotas }] = await Promise.all([
-    supabase.from("study_courses").select("done_lessons").eq("id", courseId).single(),
-    supabase.from("routes").select("id, current").eq("course_id", courseId).eq("kind", "estudos").eq("status", "ativa"),
-  ]);
-  if (!curso) return { ok: false };
-  await supabase.from("study_courses").update({ done_lessons: Math.max(0, curso.done_lessons + delta) }).eq("id", courseId);
-  for (const r of rotas ?? []) {
-    await supabase.from("routes").update({ current: Math.max(0, Number(r.current) + delta) }).eq("id", r.id);
-    await supabase.from("route_entries").insert({ route_id: r.id, amount: delta, note: "Aula", happened_on: hojeISO() });
-  }
-  atualizar();
-  return { ok: true };
-}
-
-/** Sessão de estudo = compromisso do Core com o estudo, a matéria e o tema */
-async function inserirSessao(supabase: Awaited<ReturnType<typeof createClient>>, courseId: string, subjectId: string | null, topicId: string | null, inicio: Date, minutos: number, feita = false) {
-  const [{ data: curso }, { data: materia }, { data: tema }] = await Promise.all([
-    supabase.from("study_courses").select("title, context_id").eq("id", courseId).single(),
-    subjectId ? supabase.from("study_subjects").select("title").eq("id", subjectId).single() : Promise.resolve({ data: null }),
-    topicId ? supabase.from("study_topics").select("title").eq("id", topicId).single() : Promise.resolve({ data: null }),
-  ]);
-  if (!curso) return null;
-  const fim = new Date(inicio.getTime() + minutos * 60000).toISOString();
-  const title = (materia ? `${materia.title}${tema ? ` · ${tema.title}` : ""}` : `Estudo · ${curso.title}`).slice(0, 200);
-  const { data } = await supabase
-    .from("events")
-    .insert({ title, context_id: curso.context_id, course_id: courseId, subject_id: subjectId, topic_id: tema ? topicId : null, starts_at: inicio.toISOString(), ends_at: fim, done_at: feita ? fim : null })
-    .select("id")
-    .single();
-  return data?.id ?? null;
-}
-
-function lerSessao(form: FormData) {
-  return {
-    courseId: texto(form.get("course_id")),
-    subjectId: texto(form.get("subject_id")) || null,
-    topicId: texto(form.get("topic_id")) || null,
-    data: texto(form.get("data")),
-    inicio: texto(form.get("inicio")),
-    minutos: Math.min(600, inteiro(texto(form.get("minutos")), 5) ?? 50),
-  };
-}
-
-/** Marca uma sessão de estudo no calendário */
-export async function agendarSessao(_: EstadoForm, form: FormData): Promise<EstadoForm> {
-  const s = lerSessao(form);
-  if (!DATA.test(s.data)) return { erro: "Escolha o dia." };
-  if (!HORA.test(s.inicio)) return { erro: "Escolha a hora." };
-  const supabase = await createClient();
-  const id = await inserirSessao(supabase, s.courseId, s.subjectId, s.topicId, new Date(instante(s.data, s.inicio)), s.minutos);
-  if (!id) return { erro: "Não foi possível marcar a sessão." };
-  atualizar();
-  return { ok: true, em: Date.now() };
-}
-
-/** Registrar estudo que já aconteceu (sem cronômetro): conta no ciclo e na semana na hora */
-export async function registrarEstudo(_: EstadoForm, form: FormData): Promise<EstadoForm> {
-  const s = lerSessao(form);
-  if (!DATA.test(s.data) || s.data > hojeISO()) return { erro: "Escolha um dia até hoje." };
-  // Sem hora: hoje termina agora; outro dia, fica às 19:00
-  const fimHoje = s.data === hojeISO() && !s.inicio;
-  const inicio = fimHoje ? new Date(Date.now() - s.minutos * 60000) : new Date(instante(s.data, HORA.test(s.inicio) ? s.inicio : "19:00"));
-  const supabase = await createClient();
-  const id = await inserirSessao(supabase, s.courseId, s.subjectId, s.topicId, inicio, s.minutos, true);
-  if (!id) return { erro: "Não foi possível registrar." };
-  // No primeiro ciclo, estudo registrado de antes do começo puxa o começo para trás (conta no ciclo)
-  const { data: c } = await supabase.from("study_courses").select("current_cycle, cycle_started_on").eq("id", s.courseId).single();
-  if (c && c.current_cycle === 1 && s.data < c.cycle_started_on) await supabase.from("study_courses").update({ cycle_started_on: s.data }).eq("id", s.courseId);
-  if (s.topicId && form.get("tema_feito")) await supabase.from("study_topics").update({ done_at: new Date().toISOString(), review_step: 0, next_review_on: proximaRevisao(0) }).eq("id", s.topicId);
-  atualizar();
-  return { ok: true, em: Date.now() };
-}
-
-/** "Começar sessão": abre uma sessão de 50 min agora */
-/** Concluir a sessão conta o tempo no ciclo e na semana; pode dar o tema por terminado.
- *  Concluída antes do fim marcado, o fim passa a ser agora (conta só o tempo estudado); o desfazer devolve o fim. */
-export async function concluirSessao(id: string, feita: boolean, temaFeito = false, fimAntes?: string | null): Promise<{ ok: boolean; fimAntes?: string | null }> {
-  const supabase = await createClient();
-  const { data: s } = await supabase.from("events").select("course_id, topic_id, starts_at, ends_at").eq("id", id).single();
-  if (!s?.course_id) return { ok: false };
-  const agora = Date.now();
-  const mudanca: Record<string, string | null> = { done_at: feita ? new Date(agora).toISOString() : null };
-  const ini = new Date(s.starts_at).getTime();
-  if (feita && s.ends_at && agora > ini && agora < new Date(s.ends_at).getTime()) mudanca.ends_at = new Date(Math.max(agora, ini + 5 * 60000)).toISOString();
-  if (!feita && fimAntes !== undefined) mudanca.ends_at = fimAntes;
-  await supabase.from("events").update(mudanca).eq("id", id);
-  if (s.topic_id && temaFeito) await supabase.from("study_topics").update(feita ? { done_at: new Date(agora).toISOString(), review_step: 0, next_review_on: proximaRevisao(0) } : { done_at: null, review_step: 0, next_review_on: null }).eq("id", s.topic_id);
-  atualizar();
-  return { ok: true, fimAntes: s.ends_at };
-}
-
-/** Fecha o ciclo e começa o próximo: as horas das matérias voltam a zero, os temas continuam */
-export async function avancarCiclo(courseId: string): Promise<{ ok: boolean; antes?: { ciclo: number; inicio: string } }> {
-  const supabase = await createClient();
-  const { data: c } = await supabase.from("study_courses").select("current_cycle, cycle_started_on").eq("id", courseId).single();
-  if (!c) return { ok: false };
-  await supabase.from("study_courses").update({ current_cycle: c.current_cycle + 1, cycle_started_on: hojeISO() }).eq("id", courseId);
-  atualizar();
-  return { ok: true, antes: { ciclo: c.current_cycle, inicio: c.cycle_started_on } };
-}
-
-export async function restaurarCiclo(courseId: string, ciclo: number, inicio: string) {
-  const supabase = await createClient();
-  await supabase.from("study_courses").update({ current_cycle: ciclo, cycle_started_on: inicio }).eq("id", courseId);
-  atualizar();
-}
-
-/** "Começar" numa sessão marcada para mais tarde: ela passa a ser agora, com a mesma duração */
-export async function comecarSessaoMarcada(id: string): Promise<{ ok: boolean; antes?: { starts_at: string; ends_at: string | null } }> {
-  const supabase = await createClient();
-  const { data: s } = await supabase.from("events").select("starts_at, ends_at").eq("id", id).single();
-  if (!s) return { ok: false };
-  const dur = s.ends_at ? new Date(s.ends_at).getTime() - new Date(s.starts_at).getTime() : 50 * 60000;
-  const agora = new Date();
-  agora.setSeconds(0, 0);
-  await supabase.from("events").update({ starts_at: agora.toISOString(), ends_at: new Date(agora.getTime() + dur).toISOString() }).eq("id", id);
-  atualizar();
-  return { ok: true, antes: { starts_at: s.starts_at, ends_at: s.ends_at } };
-}
-
-export async function restaurarSessao(id: string, starts_at: string, ends_at: string | null) {
-  const supabase = await createClient();
-  await supabase.from("events").update({ starts_at, ends_at }).eq("id", id);
-  atualizar();
-}
-
-export async function apagarSessao(id: string) {
-  await apagarPorId("events", id);
 }
 
 // ---------- rotinas (Book 6.3) ----------
@@ -1711,46 +1352,6 @@ export async function testarAviso(): Promise<{ ok: boolean }> {
   return { ok: !!r?.ok };
 }
 
-/* Estudos: questões resolvidas e simulados */
-export type DadosQuestoes = { course_id: string; subject_id: string | null; topic_id: string | null; done_on: string; total: number; correct: number; note: string | null };
-
-export async function registrarQuestoes(d: DadosQuestoes): Promise<{ ok: boolean; erro?: string; id?: string }> {
-  if (!ehId(d.course_id) || (d.subject_id && !ehId(d.subject_id)) || (d.topic_id && !ehId(d.topic_id))) return { ok: false, erro: "Escolha a matéria." };
-  if (!Number.isInteger(d.total) || d.total < 1 || d.total > 2000) return { ok: false, erro: "Quantos exercícios você fez?" };
-  if (!Number.isInteger(d.correct) || d.correct < 0 || d.correct > d.total) return { ok: false, erro: "Os acertos passam do total." };
-  if (!DATA.test(d.done_on) || d.done_on > hojeISO()) return { ok: false, erro: "Escolha um dia até hoje." };
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("study_questions").insert({ ...d, note: d.note?.trim().slice(0, 500) || null }).select("id").single();
-  if (error) return { ok: false, erro: "Não foi possível guardar." };
-  atualizar();
-  return { ok: true, id: data.id };
-}
-
-export async function apagarQuestoes(id: string) {
-  await apagarPorId("study_questions", id);
-}
-
-export type DadosSimulado = { course_id: string; title: string; done_on: string; total: number; correct: number; minutes: number | null; note: string | null };
-
-export async function registrarSimulado(d: DadosSimulado): Promise<{ ok: boolean; erro?: string; id?: string }> {
-  if (!ehId(d.course_id)) return { ok: false };
-  const title = d.title.trim().slice(0, 120);
-  if (!title) return { ok: false, erro: "Dê um nome à prova." };
-  if (!(d.total >= 1 && d.total <= 2000)) return { ok: false, erro: "Qual é a nota máxima?" };
-  if (!(d.correct >= 0 && d.correct <= d.total)) return { ok: false, erro: "A nota passa da máxima." };
-  if (!DATA.test(d.done_on) || d.done_on > hojeISO()) return { ok: false, erro: "Escolha um dia até hoje." };
-  const minutes = d.minutes && d.minutes > 0 && d.minutes <= 1440 ? Math.round(d.minutes) : null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("study_mocks").insert({ course_id: d.course_id, title, done_on: d.done_on, total: Math.round(d.total * 100) / 100, correct: Math.round(d.correct * 100) / 100, minutes, note: d.note?.trim().slice(0, 1000) || null }).select("id").single();
-  if (error) return { ok: false, erro: "Não foi possível guardar." };
-  atualizar();
-  return { ok: true, id: data.id };
-}
-
-export async function apagarSimulado(id: string) {
-  await apagarPorId("study_mocks", id);
-}
-
 /* Ajustes: áreas escondidas da lateral e a chave do atalho da Siri */
 const AREAS = ["negocios", "estudos", "financas", "saude", "rotinas", "rotas", "notas"];
 
@@ -1862,21 +1463,6 @@ export async function apagarProjetoEstudo(id: string) { await apagarPorId("study
 export async function apagarDisciplina(id: string) { await apagarPorId("study_disciplines", id); }
 
 /** Sobe ou desce na fila (projeto entre os da área; disciplina entre as do projeto) */
-export async function moverNaFila(tabela: "study_projects" | "study_disciplines", id: string, direcao: -1 | 1) {
-  if (!ehId(id)) return;
-  const supabase = await createClient();
-  const pai = tabela === "study_projects" ? "area_id" : "project_id";
-  const { data: item } = await supabase.from(tabela).select(`id, ${pai}`).eq("id", id).maybeSingle();
-  if (!item) return;
-  const { data: irmaos } = await supabase.from(tabela).select("id, position, name").eq(pai, (item as Record<string, string>)[pai]).order("position").order("name");
-  const lista = (irmaos ?? []).map((x) => x.id);
-  const i = lista.indexOf(id), j = i + direcao;
-  if (i < 0 || j < 0 || j >= lista.length) return;
-  [lista[i], lista[j]] = [lista[j], lista[i]];
-  for (const [k, x] of lista.entries()) await supabase.from(tabela).update({ position: k }).eq("id", x);
-  atualizar();
-}
-
 /** A ordem da fila escolhida de uma vez (cursos de uma área ou módulos de um curso) */
 export async function ordenarEstudo(tabela: "study_projects" | "study_disciplines", paiId: string, ids: string[]): Promise<{ ok: boolean; erro?: string }> {
   if (!ehId(paiId) || !ids.length || ids.some((x) => !ehId(x))) return { ok: false, erro: "Ordem inválida." };

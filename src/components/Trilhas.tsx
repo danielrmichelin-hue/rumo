@@ -8,7 +8,7 @@ import { useEffect, useState, useTransition } from "react";
 import { ArrowDown, ArrowUp, Bell, BellOff, Check, ChevronsUp, ListOrdered, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import {
   apagarAreaEstudo, apagarAula, apagarDisciplina, apagarProjetoEstudo, concluirAula, criarAreaEstudo, criarAreasEstudo, criarDisciplina, criarProjetoEstudo, desfazerAula,
-  moverNaFila, ordenarEstudo, salvarAreaEstudo, salvarAula, salvarDisciplina, salvarLembreteEstudo, salvarProjetoEstudo,
+  ordenarEstudo, salvarAreaEstudo, salvarAula, salvarDisciplina, salvarLembreteEstudo, salvarProjetoEstudo,
 } from "@/app/(app)/acoes";
 import { hojeISO, numeroBR, SEMANA_CURTA } from "@/lib/datas";
 import * as R from "@/lib/relogio";
@@ -155,16 +155,6 @@ export function NovaDisciplina({ projetoId }: { projetoId: string }) {
       <label className="trilha-novo__n"><input className="input" inputMode="numeric" value={aulas} onChange={(e) => setAulas(e.target.value.replace(/\D/g, "").slice(0, 4))} aria-label="Quantas aulas" /><small>aulas</small></label>
       <button className="btn btn--line btn--sm" type="submit" disabled={pendente || !nome.trim() || !Number(aulas)}><Plus aria-hidden />Módulo</button>
     </form>
-  );
-}
-
-export function MoverFila({ tabela, id, primeiro, ultimo }: { tabela: "study_projects" | "study_disciplines"; id: string; primeiro: boolean; ultimo: boolean }) {
-  const [pendente, iniciar] = useTransition();
-  return (
-    <span className="trilha-mover">
-      <button type="button" className="icon-btn" aria-label="Subir na fila" disabled={pendente || primeiro} onClick={() => iniciar(() => moverNaFila(tabela, id, -1))}><ArrowUp size={14} /></button>
-      <button type="button" className="icon-btn" aria-label="Descer na fila" disabled={pendente || ultimo} onClick={() => iniciar(() => moverNaFila(tabela, id, 1))}><ArrowDown size={14} /></button>
-    </span>
   );
 }
 
