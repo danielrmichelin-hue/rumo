@@ -47,7 +47,7 @@ export function AulaDoDia({ aula, titulo, projeto, cor, feita }: { aula: Aula; t
           if (!res.ok) return avisar({ texto: "Não foi possível registrar." });
           if (noRelogio) R.concluida();
           avisar({ texto: `${titulo} concluída${minutos ? ` em ${minutos} min` : ""}.`, acao: { rotulo: "Desfazer", fazer: () => iniciar(() => desfazerAula(aula.id)) } });
-        })}><Check aria-hidden />Concluí</button>
+        })} aria-label="Concluí" title="Concluí"><Check aria-hidden /><span className="aula-dia__rot">Concluí</span></button>
       </span>
     </li>
   );
@@ -125,7 +125,7 @@ export function NovoCurso({ areas }: { areas: Area[] }) {
   const router = useRouter();
   return (
     <>
-      <button type="button" className="tabs__mais" aria-label="Novo curso" title="Novo curso" onClick={() => setAberto(true)}><Plus aria-hidden /></button>
+      <button type="button" className="estudos-nav__novo" aria-label="Novo curso" title="Novo curso" onClick={() => setAberto(true)}><Plus aria-hidden /><span>Novo curso</span></button>
       {aberto && (
         <Painel titulo="Novo curso" fechar={() => setAberto(false)}>
           <form className="detail" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); iniciar(async () => {
@@ -266,26 +266,42 @@ export function LinhaAula({ aula, proxima }: { aula: Aula; proxima: boolean }) {
 
 /** O horário do aviso das aulas do dia no celular */
 export function LembreteEstudo({ hora }: { hora: string | null }) {
+  const [aberto, setAberto] = useState(false);
   const [v, setV] = useState(hora?.slice(0, 5) ?? "");
   const [pendente, iniciar] = useTransition();
   const avisar = useAvisar();
   const guardar = (h: string | null) => iniciar(async () => {
     const r = await salvarLembreteEstudo(h);
-    avisar({ texto: r.ok ? (h ? `Aviso das aulas às ${h}, nos dias de estudo.` : "Aviso das aulas desligado.") : r.erro ?? "Erro." });
+    if (!r.ok) return avisar({ texto: r.erro ?? "Erro." });
+    setAberto(false);
+    avisar({ texto: h ? `Aviso das aulas às ${h}, nos dias de estudo.` : "Aviso das aulas desligado." });
   });
   return (
-    <form className="lembrete" onSubmit={(e) => { e.preventDefault(); guardar(v || null); }}>
-      <label><Bell size={15} aria-hidden /><span>Aviso das aulas</span><input className="input" type="time" value={v} onChange={(e) => setV(e.target.value)} aria-label="Horário do aviso das aulas" /></label>
-      {v !== (hora?.slice(0, 5) ?? "") && <button className="btn btn--sm" type="submit" disabled={pendente}>Guardar</button>}
-      {hora && v === hora.slice(0, 5) && <button className="icon-btn" type="button" aria-label="Desligar o aviso" disabled={pendente} onClick={() => { setV(""); guardar(null); }}><BellOff size={15} /></button>}
-    </form>
+    <>
+      <button type="button" className="btn btn--line btn--sm" onClick={() => { setV(hora?.slice(0, 5) ?? ""); setAberto(true); }} title="Aviso das aulas no celular">
+        {hora ? <Bell aria-hidden /> : <BellOff aria-hidden />}{hora ? hora.slice(0, 5) : "Aviso"}
+      </button>
+      {aberto && (
+        <Painel titulo="Aviso das aulas" fechar={() => setAberto(false)}>
+          <form className="detail" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); guardar(v || null); }}>
+            <label className="field">Horário (nos dias de estudo, chega no celular com as aulas que faltam)<input className="input" type="time" value={v} onChange={(e) => setV(e.target.value)} /></label>
+            <div className="detail__foot">
+              {hora && <button className="btn btn--ghost btn--sm" type="button" disabled={pendente} onClick={() => guardar(null)}><BellOff aria-hidden />Desligar</button>}
+              <button className="btn" type="submit" disabled={pendente || !v} style={{ marginLeft: "auto" }}>{pendente ? "Guardando…" : "Guardar"}</button>
+            </div>
+          </form>
+        </Painel>
+      )}
+    </>
   );
 }
 
 /** No celular, a barra de cursos rola até a aba aberta */
 export function RolarAbaAtual({ chave }: { chave: string }) {
   useEffect(() => {
-    document.querySelector(".tabs--cursos [aria-current='page']")?.scrollIntoView({ block: "nearest", inline: "center" });
+    const lista = document.querySelector<HTMLElement>(".estudos-nav__lista");
+    const item = lista?.querySelector<HTMLElement>("[aria-current='page']");
+    if (lista && item && lista.scrollWidth > lista.clientWidth + 4) lista.scrollLeft = item.offsetLeft - (lista.clientWidth - item.offsetWidth) / 2;
   }, [chave]);
   return null;
 }

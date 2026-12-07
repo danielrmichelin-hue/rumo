@@ -127,10 +127,16 @@ Toda a comunicação, a interface e os textos são em **português do Brasil**.
   são K **cursos** juntos: os K primeiros cursos da fila, cada um no seu módulo da vez, as vagas divididas entre eles (2 aulas = 1 de
   cada); quando o módulo acaba entra o próximo do mesmo curso, e quando o curso acaba entra o próximo curso. Ajusta-se no lápis da área
   ("Um módulo por vez" / "2 cursos juntos" / "2 módulos juntos"); quem fica junto se escolhe em "Ordem" (marca "estudando agora"). Roadmap recalculado de hoje com o que falta (`roadmapDaArea`, `aulasDeHoje` em `src/lib/trilhas.ts`; dados em
-  `estudos/dados.ts`; gráfico em `src/components/RoadmapEstudos.tsx`). Página `/estudos` **em abas** (pedido do Daniel, 01/12/2026):
-  Painel (números; **Agora e a seguir**, um cartão por área com o módulo de agora e os 3 próximos com a data, "+ N módulos · tudo termina em" e o roadmap completo recolhido em "Ver roadmap completo" — pedido do Daniel, 03/12/2026, com 63 módulos no Profissional o roadmap por módulo ficou longo demais; aulas de hoje, um cartão por curso, constância) e uma aba por curso (`?c=<id>`,
-  agrupadas por área com o nome da área antes, pausados no fim do grupo; no computador a barra quebra linha, no celular desliza e rola até a aba aberta; o "+" cria curso e abre a aba dele): números do curso, aulas de hoje do curso, módulos (em andamento / na fila /
-  concluído, setas da ordem, + Módulo) e o roadmap do curso numa linha só (`LinhaDoCurso` em `RoadmapEstudos.tsx`, pedido do Daniel, 04/12/2026: módulos em sequência com largura = aulas, numerados como na lista, feito/agora/a seguir, "você está aqui" = aulas feitas, meses pelas datas previstas, começa/termina), logo abaixo dos números. `/estudos/d/[id]` é o módulo (aulas: marcar, título, anotação, data,
+  `estudos/dados.ts`; gráfico em `src/components/RoadmapEstudos.tsx`). Página `/estudos` (refeita 07/12/2026, o Daniel achou o roadmap e a interface bagunçados): **lista de cursos ao lado** no computador
+  (Painel + cursos agrupados por área, com % e as aulas de hoje; no celular vira a barra que desliza em cima; "+ Novo curso" no fim) e,
+  à direita, o Painel ou o curso aberto (`?c=<id>`). Painel: números, aulas de hoje, **Agora e a seguir** (um cartão por área: os módulos
+  em andamento e os 3 próximos com a data, "Ordem" e o lápis da área), **Roadmap dos cursos** (`RoadmapCursos` em `RoadmapEstudos.tsx`:
+  uma linha por curso na mesma régua de meses, barra do começo ao fim com a parte feita e marcas finas onde começa cada módulo, linha de
+  hoje; tocar abre o curso), constância e "Nova área" recolhida. Curso: cabeçalho com "Ajustar", números, a linha do tempo dos módulos
+  (`LinhaDoCurso`: módulos em sequência com largura = aulas, numerados como na lista, "você está aqui"), aulas de hoje e a **lista
+  compacta dos módulos** (`.mods`: número, nome, aulas e datas, barra; "Ordem" para reordenar). O aviso das aulas é um botão no topo
+  ("Aviso"/horário) que abre um painel. Nas aulas do dia, em tela estreita o "Concluí" vira só o ✓. Sem cartões grandes de curso e sem
+  o roadmap de uma linha por módulo (ficou ilegível com 73 módulos). `/estudos/d/[id]` é o módulo (aulas: marcar, título, anotação, data,
   minutos) e volta para a aba do curso. No Hoje, as aulas do dia (`AulaDoDia` em `src/components/Trilhas.tsx`) só com "Concluí".
   O **relógio de estudo é separado das aulas** (pedido do Daniel, 03/12/2026): `RelogioDoCanto` em `src/components/Relogio.tsx`, montado
   na casca, em todas as telas; estado único no navegador em `src/lib/relogio.ts` (`rumo:relogio:v2`). Guardado vira um botão redondo

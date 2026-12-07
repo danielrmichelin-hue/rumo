@@ -79,7 +79,7 @@ export function LinhaDoCurso({ linhas, hoje, cor }: { linhas: LinhaRoadmap[]; ho
   return (
     <div className="linha-curso" style={{ "--c": cor } as React.CSSProperties}>
       <div className="linha-curso__pontas">
-        <span>{ini ? <>{ini <= hoje ? "Começou" : "Começa"} <b>{dmA(ini)}</b></> : ""}</span>
+        <span>{ini ? <>{feitas > 0 ? "Começou" : "Começa"} <b>{dmA(ini)}</b></> : ""}</span>
         <span>{feitas}/{total} aulas · {Math.round(aqui)}%</span>
         <span>{fim ? <>Termina <b>{dmA(fim)}</b></> : ""}</span>
       </div>
@@ -100,6 +100,58 @@ export function LinhaDoCurso({ linhas, hoje, cor }: { linhas: LinhaRoadmap[]; ho
         {meses.map((m) => <small key={m.iso} style={{ left: `${m.pos}%` }}>{m.rot}</small>)}
       </div>
       <p className="linha-curso__leg"><span className="is-feito">Concluído</span><span className="is-agora">Agora</span><span className="is-fila">A seguir</span><span>Largura = aulas do módulo · números como na lista</span></p>
+    </div>
+  );
+}
+
+type CursoNoRoadmap = { id: string; nome: string; cor: string; total: number; feitas: number; modulos: { inicio: string; fim: string; nome: string }[] };
+
+/**
+ * O roadmap do Painel: uma linha por curso, todos na mesma régua de meses. A barra vai do começo ao fim previsto do curso,
+ * com a parte feita mais forte e uma marca fina onde começa cada módulo; a linha de hoje corta tudo. Tocar abre o curso.
+ */
+export function RoadmapCursos({ grupos, hoje }: { grupos: { area: string; cursos: CursoNoRoadmap[] }[]; hoje: string }) {
+  const todos = grupos.flatMap((g) => g.cursos).filter((c) => c.modulos.length);
+  if (!todos.length) return <p className="bloco__vazio">O roadmap aparece quando houver módulos com aulas.</p>;
+  const ini = [hoje, ...todos.flatMap((c) => c.modulos.map((m) => m.inicio))].sort()[0];
+  const fim = todos.flatMap((c) => c.modulos.map((m) => m.fim)).sort().pop()!;
+  const dias = diferencaDias(ini, fim) + 1;
+  const pos = (iso: string) => Math.max(0, Math.min(100, (diferencaDias(ini, iso) / dias) * 100));
+  const meses: { iso: string; rot: string }[] = [];
+  for (let m = `${ini.slice(0, 7)}-01`; m <= fim; m = somarDias(m, 32).slice(0, 7) + "-01") {
+    if (m > ini) meses.push({ iso: m, rot: `${MESES[Number(m.slice(5, 7)) - 1]}${m.slice(5, 7) === "01" ? `/${m.slice(2, 4)}` : ""}` });
+  }
+  const dmA = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}`;
+  return (
+    <div className="rc">
+      <div className="rc__linha rc__regua" aria-hidden>
+        <span />
+        <div className="rc__trilha">{meses.map((m) => <small key={m.iso} style={{ left: `${pos(m.iso)}%` }}>{m.rot}</small>)}</div>
+      </div>
+      {grupos.map((g) => (
+        <div key={g.area} className="rc__grupo">
+          {grupos.length > 1 && <p className="rc__area">{g.area}</p>}
+          {g.cursos.filter((c) => c.modulos.length).map((c) => {
+            const a = c.modulos.map((m) => m.inicio).sort()[0], b = c.modulos.map((m) => m.fim).sort().pop()!;
+            const esq = pos(a), larg = Math.max(0.8, pos(b) + 100 / dias - esq);
+            const feito = c.total ? (c.feitas / c.total) * 100 : 0;
+            return (
+              <Link key={c.id} href={`/estudos?c=${c.id}`} className="rc__linha" style={{ "--c": c.cor } as React.CSSProperties}>
+                <span className="rc__nome"><i aria-hidden /><b>{c.nome}</b><small>{Math.round(feito)}% · até {dmA(b)}</small></span>
+                <div className="rc__trilha">
+                  <span className="rc__barra" style={{ left: `${esq}%`, width: `${larg}%`, "--p": `${feito}%` } as React.CSSProperties} title={`${c.nome}: ${c.feitas}/${c.total} aulas · ${dm(a)} a ${dm(b)}`}>
+                    {c.modulos.slice(1).map((m) => <i key={m.inicio + m.nome} style={{ left: `${((pos(m.inicio) - esq) / larg) * 100}%` }} />)}
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      ))}
+      <div className="rc__linha rc__hoje-linha" aria-hidden>
+        <span />
+        <div className="rc__trilha"><i className={`rc__hoje${pos(hoje) < 6 ? " is-inicio" : pos(hoje) > 94 ? " is-fim" : ""}`} style={{ left: `${pos(hoje)}%` }}><em>hoje</em></i></div>
+      </div>
     </div>
   );
 }

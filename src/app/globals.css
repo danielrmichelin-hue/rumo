@@ -1791,9 +1791,11 @@ body:has(.capture) { overflow: hidden; }
 .aula-dia__acoes { display: flex; gap: 6px; }
 /* Em bloco estreito (a coluna do Hoje, o celular): o nome inteiro em cima, os botões embaixo */
 .aulas-dia { container-type: inline-size; }
+/* Só com o "Concluí": no estreito ele fica na mesma linha, só com o ✓ */
 @container (max-width: 560px) {
-  .aula-dia { grid-template-columns: 34px minmax(0, 1fr) auto; }
-  .aula-dia__acoes { grid-column: 1 / -1; justify-content: flex-end; }
+  .aula-dia { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; }
+  .aula-dia__rot { display: none; }
+  .aula-dia__acoes .btn { width: 40px; padding: 0; }
 }
 
 /* As aulas de uma disciplina */
@@ -2053,3 +2055,100 @@ html[data-relogio="aberto"] .page { padding-bottom: 420px; }
 .linha-curso__meses { overflow: hidden; }
 @media (max-width: 860px) { .linha-curso__seg span.is-curto { display: none; } .linha-curso__pontas span:nth-child(2) { order: 3; width: 100%; } }
 .ordem__ativo { margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-text); font-size: 11px; font-style: normal; font-weight: 600; white-space: nowrap; vertical-align: 1px; }
+
+/* ---------- Estudos (07/12/2026): cursos ao lado, roadmap por curso, módulos compactos ---------- */
+.estudos { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 24px; align-items: start; }
+.estudos__conteudo { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.estudos__conteudo > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+.estudos-nav { position: sticky; top: 24px; display: grid; gap: 6px; padding: 10px; border-radius: 22px; background: var(--surface); box-shadow: var(--ring); }
+.estudos-nav__lista { display: grid; gap: 2px; }
+.estudos-nav__grupo { display: grid; gap: 2px; margin-top: 10px; }
+.estudos-nav__grupo > small { padding: 4px 10px; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); }
+.estudos-nav__item { position: relative; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 10px 11px; border-radius: 12px; color: var(--text-2); font-size: 14px; font-weight: 500; text-decoration: none; transition: background var(--dur-fast); }
+.estudos-nav__item:hover { background: var(--hover); color: var(--text); }
+.estudos-nav__item[aria-current="page"] { background: var(--selected); color: var(--text); font-weight: 600; }
+.estudos-nav__item > i { width: 10px; height: 10px; border-radius: 4px; background: var(--c); }
+.estudos-nav__item > span { min-width: 0; line-height: 1.3; }
+.estudos-nav__item > b { font-size: 11.5px; font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.estudos-nav__item > em { min-width: 20px; padding: 1px 6px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 11px; font-style: normal; font-weight: 600; text-align: center; }
+.estudos-nav__item:not(.estudos-nav__painel)::after { content: ""; position: absolute; left: 30px; right: 10px; bottom: 4px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--c) var(--p), var(--line-2) var(--p)); opacity: .8; }
+.estudos-nav__item.is-pausado { opacity: .55; }
+.estudos-nav__painel { grid-template-columns: 18px minmax(0, 1fr); padding-bottom: 9px; }
+.estudos-nav__painel svg { width: 17px; height: 17px; }
+.estudos-nav__novo { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 0; border-radius: 12px; background: none; color: var(--accent-text); font: 600 13.5px/1 var(--font); }
+.estudos-nav__novo:hover { background: var(--hover); }
+.estudos-nav__novo svg { width: 16px; height: 16px; }
+@media (max-width: 1100px) {
+  .estudos { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .estudos-nav { position: static; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 999px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line-2); }
+  .estudos-nav__lista { display: flex; flex: 1; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .estudos-nav__lista::-webkit-scrollbar { display: none; }
+  .estudos-nav__grupo { display: contents; }
+  .estudos-nav__grupo > small { flex: none; padding: 0 4px 0 12px; }
+  .estudos-nav__item { display: inline-flex; flex: none; gap: 7px; padding: 7px 13px; border-radius: 999px; white-space: nowrap; }
+  .estudos-nav__item::after, .estudos-nav__item > b { display: none; }
+  .estudos-nav__item[aria-current="page"] { background: var(--surface); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line-2); }
+  .estudos-nav__novo { flex: none; justify-content: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; }
+  .estudos-nav__novo span { display: none; }
+}
+
+/* números: o "de N" menor */
+.nums__de { margin-left: 2px; font-size: .5em; font-weight: 600; color: var(--text-3); }
+
+/* Agora e a seguir: os módulos em andamento um embaixo do outro */
+.agora__atuais { display: grid; gap: 8px; }
+.agora__cab small { display: block; }
+.agora__cab .ritmo { margin-top: 6px; }
+
+/* Roadmap dos cursos: uma linha por curso na mesma régua */
+.rc { position: relative; display: grid; gap: 2px; padding: 2px 6px 18px; }
+.rc__linha { display: grid; grid-template-columns: 230px minmax(0, 1fr); align-items: center; gap: 14px; min-height: 42px; border-radius: 12px; color: inherit; text-decoration: none; }
+a.rc__linha:hover { background: var(--hover); }
+.rc__trilha { position: relative; align-self: stretch; min-height: 18px; }
+.rc__regua { min-height: 20px; }
+.rc__regua .rc__trilha { overflow: hidden; }
+.rc__regua small { position: absolute; top: 2px; padding-left: 4px; border-left: 1px solid var(--line); font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.rc__grupo { display: grid; gap: 2px; }
+.rc__area { margin: 8px 0 0 8px; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); }
+.rc__nome { display: grid; grid-template-columns: 10px minmax(0, 1fr); column-gap: 8px; align-items: center; min-width: 0; padding-left: 8px; }
+.rc__nome i { grid-row: 1 / span 2; width: 10px; height: 10px; border-radius: 4px; background: var(--c); }
+.rc__nome b { overflow: hidden; font-size: 13.5px; font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.rc__nome small { grid-column: 2; font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.rc__barra { position: absolute; top: 50%; height: 16px; overflow: hidden; border-radius: 6px; background: linear-gradient(90deg, var(--c) var(--p), color-mix(in srgb, var(--c) 26%, var(--surface)) var(--p)); transform: translateY(-50%); }
+.rc__barra i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--surface); }
+.rc__hoje-linha { position: absolute; inset: 0 6px 0; min-height: 0; pointer-events: none; }
+.rc__hoje-linha .rc__trilha { height: 100%; }
+.rc__hoje { position: absolute; top: 18px; bottom: 14px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--text); opacity: .75; }
+.rc__hoje em { position: absolute; bottom: -15px; left: 50%; font-size: 10px; font-style: normal; font-weight: 650; color: var(--text); transform: translateX(-50%); }
+.rc__pausados { margin: 4px 8px 2px; font-size: 12.5px; color: var(--text-3); }
+@media (max-width: 700px) {
+  .rc__linha { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px 0; }
+  .rc__regua > span, .rc__hoje-linha > span { display: none; }
+  .rc__nome { padding-left: 2px; }
+  .rc__trilha { min-height: 16px; }
+  .rc__hoje { top: 20px; }
+}
+
+/* Módulos do curso: lista compacta */
+.mods { display: grid; margin: 0; padding: 0; list-style: none; }
+.mods li + li { border-top: 1px solid var(--line-2); }
+.mods a { display: grid; grid-template-columns: 28px minmax(0, 1fr) 96px; align-items: center; gap: 12px; padding: 9px 8px; border-radius: 10px; color: inherit; text-decoration: none; }
+.mods a:hover { background: var(--hover); }
+.mods__n { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--sunk); color: var(--text-2); font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.mods li.is-agora .mods__n { background: var(--c); color: #fff; }
+.mods li.is-feito .mods__n { background: color-mix(in srgb, var(--c) 16%, var(--surface)); color: var(--c); }
+.mods__t { display: grid; min-width: 0; }
+.mods__t b { font-size: 14.5px; font-weight: 550; line-height: 1.3; }
+.mods li.is-feito .mods__t b { color: var(--text-2); }
+.mods__t small { font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.mods__barra { height: 6px; overflow: hidden; border-radius: 99px; background: var(--sunk); }
+.mods__barra i { display: block; height: 100%; border-radius: 99px; background: var(--c); }
+@media (max-width: 700px) {
+  .mods a { grid-template-columns: 28px minmax(0, 1fr); row-gap: 6px; }
+  .mods__barra { grid-column: 2; }
+}
+
+/* Nova área: recolhida no fim do Painel */
+.estudos__nova-area summary { padding: 4px 2px; font-size: 13px; font-weight: 500; color: var(--text-3); cursor: pointer; }
+.estudos__nova-area[open] .trilha-novo { max-width: 520px; margin-top: 8px; }
+.rc__hoje.is-inicio em { left: 0; transform: none; } .rc__hoje.is-fim em { left: auto; right: 0; transform: none; }
