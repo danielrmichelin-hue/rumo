@@ -14,7 +14,7 @@ const dm = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}/${iso.slice(2, 4
 const horas = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, "0") : ""}` : `${min} min`);
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
-const juntos = (a: { modules_at_once: number; daily_lessons: number }) => (Math.min(a.modules_at_once, a.daily_lessons) <= 1 ? "um módulo por vez" : `${Math.min(a.modules_at_once, a.daily_lessons)} módulos juntos`);
+const juntos = (a: { modules_at_once: number; daily_lessons: number; parallel_mode: string }) => { const k = Math.min(a.modules_at_once, a.daily_lessons); return k <= 1 ? "um módulo por vez" : `${k} ${a.parallel_mode === "curso" ? "cursos" : "módulos"} juntos`; };
 const dias = (w: number[]) => {
   const s = [...w].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
   return s.join() === "1,2,3,4,5" ? "seg a sex" : s.join() === "1,2,3,4,5,6" ? "seg a sáb" : s.length === 7 ? "todo dia" : s.map((d) => SEMANA_CURTA[d]).join(", ");
@@ -210,7 +210,7 @@ function AgoraESeguir({ x, cursos, hoje }: { x: Dados["porArea"][number]; cursos
           {ritmo && <span className={`ritmo ritmo--${ritmo.diferenca < 0 ? "atras" : ritmo.diferenca > 0 ? "frente" : "em-dia"}`}>{ritmo.diferenca < 0 ? `${-ritmo.diferenca} ${ritmo.diferenca === -1 ? "aula atrasada" : "aulas atrasadas"}` : ritmo.diferenca > 0 ? `${ritmo.diferenca} ${ritmo.diferenca === 1 ? "aula adiantada" : "aulas adiantadas"}` : "No ritmo"}<small> · desde {dm(ritmo.desde)}: {ritmo.feitas} de {ritmo.esperado} até ontem</small></span>}
         </div>
         <span className="agora__botoes">
-          {cursosDaArea.length > 1 && <OrdemDaFila titulo={`Ordem dos cursos · ${area.name}`} tabela="study_projects" paiId={area.id} itens={cursosDaArea.map((p) => ({ id: p.id, nome: p.name, cor: p.color, detalhe: p.archived ? "Pausado" : resumo(p.id) }))} />}
+          {cursosDaArea.length > 1 && <OrdemDaFila titulo={`Ordem dos cursos · ${area.name}`} tabela="study_projects" paiId={area.id} itens={cursosDaArea.map((p) => ({ id: p.id, nome: p.name, cor: p.color, pausado: p.archived, detalhe: p.archived ? "Pausado" : resumo(p.id) }))} ativos={area.parallel_mode === "curso" ? Math.min(area.modules_at_once, area.daily_lessons) : 0} />}
           <EditarArea area={area} />
         </span>
       </header>

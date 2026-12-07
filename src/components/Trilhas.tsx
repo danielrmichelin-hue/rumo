@@ -62,7 +62,7 @@ export function CriarAreas() {
 
 export function EditarArea({ area }: { area: Area }) {
   const [aberto, setAberto] = useState(false);
-  const [v, setV] = useState({ name: area.name, aulas: String(area.daily_lessons), juntos: area.modules_at_once, dias: area.weekdays });
+  const [v, setV] = useState({ name: area.name, aulas: String(area.daily_lessons), juntos: area.modules_at_once, modo: area.parallel_mode, dias: area.weekdays });
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
   return (
@@ -70,17 +70,21 @@ export function EditarArea({ area }: { area: Area }) {
       <button type="button" className="icon-btn" aria-label={`Ajustar ${area.name}`} onClick={() => setAberto(true)}><Pencil size={15} /></button>
       {aberto && (
         <Painel titulo={area.name} fechar={() => setAberto(false)}>
-          <form className="detail" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); iniciar(async () => { const r = await salvarAreaEstudo(area.id, { name: v.name, daily_lessons: Number(v.aulas), modules_at_once: Math.min(v.juntos, Math.max(1, Number(v.aulas))), weekdays: v.dias }); if (!r.ok) return setErro(r.erro ?? "Erro."); setAberto(false); }); }}>
+          <form className="detail" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); iniciar(async () => { const r = await salvarAreaEstudo(area.id, { name: v.name, daily_lessons: Number(v.aulas), modules_at_once: Math.min(v.juntos, Math.max(1, Number(v.aulas))), parallel_mode: v.modo, weekdays: v.dias }); if (!r.ok) return setErro(r.erro ?? "Erro."); setAberto(false); }); }}>
             <label className="field">Nome<input className="input" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} maxLength={60} /></label>
             <label className="field">Aulas por dia (1 aula = 1 hora)<input className="input" inputMode="numeric" value={v.aulas} onChange={(e) => setV({ ...v, aulas: e.target.value.replace(/\D/g, "").slice(0, 2) })} /></label>
-            {Number(v.aulas) > 1 && (
-              <div className="field">Módulos ao mesmo tempo
-                <span className="chips">{Array.from({ length: Math.min(4, Number(v.aulas)) }, (_, i) => i + 1).map((n) => (
-                  <button key={n} type="button" className="chip" aria-pressed={Math.min(v.juntos, Number(v.aulas)) === n} onClick={() => setV({ ...v, juntos: n })}>{n === 1 ? "Um por vez" : `${n} juntos`}</button>
-                ))}</span>
-                <small className="field__dica">{Math.min(v.juntos, Number(v.aulas)) === 1 ? `As ${v.aulas} aulas do dia são do mesmo módulo; quando ele acaba, entra o próximo da fila.` : `As ${v.aulas} aulas do dia se dividem entre os ${Math.min(v.juntos, Number(v.aulas))} primeiros módulos da fila.`}</small>
-              </div>
-            )}
+            {Number(v.aulas) > 1 && (() => {
+              const n = Math.min(v.juntos, Number(v.aulas));
+              const opcoes = [{ juntos: 1, modo: "modulo" as const, r: "Um módulo por vez" }, ...Array.from({ length: Math.min(4, Number(v.aulas)) - 1 }, (_, i) => i + 2).flatMap((k) => [{ juntos: k, modo: "curso" as const, r: `${k} cursos juntos` }, { juntos: k, modo: "modulo" as const, r: `${k} módulos juntos` }])];
+              return (
+                <div className="field">Ao mesmo tempo
+                  <span className="chips">{opcoes.map((o) => (
+                    <button key={o.r} type="button" className="chip" aria-pressed={n === o.juntos && (o.juntos === 1 || v.modo === o.modo)} onClick={() => setV({ ...v, juntos: o.juntos, modo: o.modo })}>{o.r}</button>
+                  ))}</span>
+                  <small className="field__dica">{n === 1 ? `As ${v.aulas} aulas do dia são do mesmo módulo; quando ele acaba, entra o próximo da fila.` : v.modo === "curso" ? `Os ${n} primeiros cursos da fila andam juntos, cada um no seu módulo da vez (${Number(v.aulas) % n === 0 ? `${Number(v.aulas) / n} ${Number(v.aulas) / n === 1 ? "aula" : "aulas"} de cada por dia` : "as aulas do dia se dividem entre eles"}). Quando um curso acaba, o próximo da fila entra. Quem fica junto você escolhe em "Ordem".` : `As ${v.aulas} aulas do dia se dividem entre os ${n} primeiros módulos da fila.`}</small>
+                </div>
+              );
+            })()}
             <div className="field">Dias de estudo
               <span className="chips">{[1, 2, 3, 4, 5, 6, 0].map((d) => (
                 <button key={d} type="button" className="chip" aria-pressed={v.dias.includes(d)} onClick={() => setV({ ...v, dias: v.dias.includes(d) ? v.dias.filter((x) => x !== d) : [...v.dias, d] })}>{SEMANA_CURTA[d]}</button>
@@ -287,7 +291,7 @@ export function RolarAbaAtual({ chave }: { chave: string }) {
 }
 
 /** Escolher a ordem da fila de uma vez: cursos de uma área ou módulos de um curso */
-export function OrdemDaFila({ titulo, tabela, paiId, itens }: { titulo: string; tabela: "study_projects" | "study_disciplines"; paiId: string; itens: { id: string; nome: string; cor?: string; detalhe?: string }[] }) {
+export function OrdemDaFila({ titulo, tabela, paiId, itens, ativos = 0 }: { titulo: string; tabela: "study_projects" | "study_disciplines"; paiId: string; itens: { id: string; nome: string; cor?: string; detalhe?: string; pausado?: boolean }[]; ativos?: number }) {
   const [aberto, setAberto] = useState(false);
   const [lista, setLista] = useState(itens);
   const [erro, setErro] = useState<string | null>(null);
@@ -303,7 +307,7 @@ export function OrdemDaFila({ titulo, tabela, paiId, itens }: { titulo: string; 
               <li key={x.id}>
                 <span className="ordem__n">{i + 1}</span>
                 {x.cor && <i style={{ background: x.cor }} aria-hidden />}
-                <span className="ordem__t"><b>{x.nome}</b>{x.detalhe && <small>{x.detalhe}</small>}</span>
+                <span className="ordem__t"><b>{x.nome}{ativos > 0 && lista.filter((y) => !y.pausado).indexOf(x) > -1 && lista.filter((y) => !y.pausado).indexOf(x) < ativos && <em className="ordem__ativo">estudando agora</em>}</b>{x.detalhe && <small>{x.detalhe}</small>}</span>
                 <button type="button" className="icon-btn" aria-label={`Primeiro: ${x.nome}`} title="Primeiro da fila" disabled={i === 0} onClick={() => mover(i, 0)}><ChevronsUp size={16} /></button>
                 <button type="button" className="icon-btn" aria-label={`Subir ${x.nome}`} disabled={i === 0} onClick={() => mover(i, i - 1)}><ArrowUp size={15} /></button>
                 <button type="button" className="icon-btn" aria-label={`Descer ${x.nome}`} disabled={i === lista.length - 1} onClick={() => mover(i, i + 1)}><ArrowDown size={15} /></button>

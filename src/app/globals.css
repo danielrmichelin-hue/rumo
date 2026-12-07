@@ -2052,3 +2052,4 @@ html[data-relogio="aberto"] .page { padding-bottom: 420px; }
 .linha-curso__leg span.is-fila::before { background: color-mix(in srgb, var(--c) 20%, var(--surface)); }
 .linha-curso__meses { overflow: hidden; }
 @media (max-width: 860px) { .linha-curso__seg span.is-curto { display: none; } .linha-curso__pontas span:nth-child(2) { order: 3; width: 100%; } }
+.ordem__ativo { margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-text); font-size: 11px; font-style: normal; font-weight: 600; white-space: nowrap; vertical-align: 1px; }

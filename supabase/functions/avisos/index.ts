@@ -77,7 +77,7 @@ async function avisosDe(sb: any, uid: string, fingida: number | null): Promise<A
   const { data: perfil } = await sb.from("profiles").select("study_reminder").eq("user_id", uid).maybeSingle();
   if (perfil?.study_reminder && min >= minutos(perfil.study_reminder) && min < minutos(perfil.study_reminder) + 10) {
     const [{ data: areas }, { data: projs }, { data: discs }, { data: aulas }] = await Promise.all([
-      sb.from("study_areas").select("id, daily_lessons, modules_at_once, weekdays, position").eq("user_id", uid).order("position"),
+      sb.from("study_areas").select("id, daily_lessons, modules_at_once, parallel_mode, weekdays, position").eq("user_id", uid).order("position"),
       sb.from("study_projects").select("id, area_id, position, name, archived").eq("user_id", uid).eq("archived", false),
       sb.from("study_disciplines").select("id, project_id, name, position").eq("user_id", uid),
       sb.from("study_lessons").select("discipline_id, number, done_on").eq("user_id", uid).range(0, 9999),
@@ -87,7 +87,7 @@ async function avisosDe(sb: any, uid: string, fingida: number | null): Promise<A
     let total = 0;
     for (const a of areas ?? []) {
       if (!(a.weekdays ?? []).includes(dow) || a.daily_lessons <= 0) continue;
-      const fila: { id: string; name: string }[] = (projs ?? []).filter((p: { area_id: string }) => p.area_id === a.id).sort((x: { position: number }, y: { position: number }) => x.position - y.position)
+      const fila: { id: string; name: string; project_id: string }[] = (projs ?? []).filter((p: { area_id: string }) => p.area_id === a.id).sort((x: { position: number }, y: { position: number }) => x.position - y.position)
         .flatMap((p: { id: string }) => (discs ?? []).filter((d: { project_id: string }) => d.project_id === p.id).sort((x: { position: number }, y: { position: number }) => x.position - y.position));
       const minhas = (id: string) => ((aulas ?? []) as L[]).filter((l) => l.discipline_id === id).sort((x, y) => x.number - y.number);
       // As vagas do dia: as feitas hoje ocupam as delas; o resto vai para os K primeiros da fila com aula (K = módulos ao mesmo tempo)
@@ -97,11 +97,17 @@ async function avisosDe(sb: any, uid: string, fingida: number | null): Promise<A
       const noDia = (id: string) => (feitas.get(id) ?? 0) + (novas.get(id) ?? 0);
       const sobra = (id: string) => minhas(id).filter((l) => !l.done_on).length - (novas.get(id) ?? 0);
       const k = Math.max(1, Math.min(a.modules_at_once ?? 1, a.daily_lessons));
-      for (const d of fila) if (roda.length < k && !roda.includes(d.id) && sobra(d.id) > 0) roda.push(d.id);
+      // Por curso (dois cursos juntos): K cursos, cada um no seu módulo da vez; senão, os K primeiros módulos
+      const porCurso = a.parallel_mode === "curso";
+      const cursoDe = (id: string) => fila.find((d) => d.id === id)?.project_id ?? id;
+      const linhas = () => new Set(roda.map((id) => (porCurso ? cursoDe(id) : id)));
+      for (const d of fila) if (linhas().size < k && !roda.includes(d.id) && sobra(d.id) > 0 && !(porCurso && linhas().has(d.project_id))) roda.push(d.id);
       while (vagas > 0) {
         const alvo = roda.filter((id) => sobra(id) > 0).sort((x, y) => noDia(x) - noDia(y))[0];
         if (alvo) { novas.set(alvo, (novas.get(alvo) ?? 0) + 1); vagas--; continue; }
-        const prox = fila.find((d) => !roda.includes(d.id) && sobra(d.id) > 0); if (!prox) break; roda.push(prox.id);
+        const livre = (d: { id: string; project_id: string }) => !roda.includes(d.id) && sobra(d.id) > 0 && !(porCurso && roda.some((r) => sobra(r) > 0 && cursoDe(r) === d.project_id));
+        const prox = (porCurso ? fila.find((d) => livre(d) && roda.some((r) => cursoDe(r) === d.project_id)) : undefined) ?? fila.find(livre);
+        if (!prox) break; roda.push(prox.id);
       }
       for (const d of fila) {
         const n = novas.get(d.id) ?? 0;

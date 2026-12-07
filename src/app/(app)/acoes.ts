@@ -1821,7 +1821,7 @@ export async function apagarAula(id: string): Promise<{ ok: boolean; erro?: stri
   return { ok: true };
 }
 
-export async function salvarAreaEstudo(id: string, d: { name: string; daily_lessons: number; modules_at_once: number; weekdays: number[] }): Promise<{ ok: boolean; erro?: string }> {
+export async function salvarAreaEstudo(id: string, d: { name: string; daily_lessons: number; modules_at_once: number; parallel_mode?: "modulo" | "curso"; weekdays: number[] }): Promise<{ ok: boolean; erro?: string }> {
   if (!ehId(id)) return { ok: false, erro: "Área inválida." };
   const name = nomeOk(d.name, 60);
   if (!name) return { ok: false, erro: "Dê um nome à área." };
@@ -1829,7 +1829,7 @@ export async function salvarAreaEstudo(id: string, d: { name: string; daily_less
   if (!Number.isInteger(d.modules_at_once) || d.modules_at_once < 1 || d.modules_at_once > 12) return { ok: false, erro: "Módulos ao mesmo tempo: de 1 a 12." };
   const dias = [...new Set(d.weekdays.filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))].sort();
   const supabase = await createClient();
-  const { error } = await supabase.from("study_areas").update({ name, daily_lessons: d.daily_lessons, modules_at_once: Math.min(d.modules_at_once, Math.max(1, d.daily_lessons)), weekdays: dias }).eq("id", id);
+  const { error } = await supabase.from("study_areas").update({ name, daily_lessons: d.daily_lessons, modules_at_once: Math.min(d.modules_at_once, Math.max(1, d.daily_lessons)), parallel_mode: d.parallel_mode === "curso" ? "curso" : "modulo", weekdays: dias }).eq("id", id);
   if (error) return { ok: false, erro: "Não foi possível guardar." };
   atualizar();
   return { ok: true };
